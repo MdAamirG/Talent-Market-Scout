@@ -106,7 +106,8 @@ def plan_search(state: ScoutState) -> dict:
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
     plan.country = plan.country.lower()  # the model sometimes answers "IN"
     plan.where = settle_place(plan.where, plan.country)
-    plan.radius_km = relevance.CITY_RADIUS_KM if plan.where else 0  # kept when broadening
+    city = plan.where and plan.where_is_city
+    plan.radius_km = relevance.CITY_RADIUS_KM if city else 0  # kept when broadening
     logger.info("   plan=%s", plan.model_dump())
     return {"search_plan": plan.model_dump(), "models_used": calls, "fallbacks": notes}
 
@@ -247,10 +248,12 @@ def _place_args(plan: dict) -> dict:
         "location1": "",
         "distance": plan["radius_km"] if plan["where"] else 0,
     }
-    if plan["state"]:
+    # A state, asked for or widened to, is named to Adzuna as an area: it has no useful centre.
+    state = plan["state"] or ("" if plan["where_is_city"] else plan["where"])
+    if state and plan["country"] in relevance.COUNTRY_NAMES:
         args |= {"where": "", "distance": 0}
         args["location0"] = relevance.COUNTRY_NAMES[plan["country"]]
-        args["location1"] = plan["state"]
+        args["location1"] = state
     return args
 
 
@@ -433,7 +436,7 @@ def widen(plan: dict, retry: int, suggestion: Broadening) -> tuple[dict, str]:
     place = plan["where"]
     if not place:
         return plan, f"{titles}; the search was already country-wide"
-    state = suggestion.containing_state.strip()
+    state = suggestion.containing_state.strip() if plan["where_is_city"] else ""
     if state and not _same(state, place) and plan["country"] in relevance.COUNTRY_NAMES:
         return plan | {"where": "", "state": state}, f"{titles}; widened {place} to {state}"
     country = relevance.COUNTRY_NAMES.get(plan["country"], plan["country"].upper())

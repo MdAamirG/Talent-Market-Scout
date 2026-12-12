@@ -57,9 +57,10 @@ With no relevant postings, route straight to `compute_metrics`: an empty `Send` 
 `search_jobs(title, where, country, page, max_days_old, what_exclude, category, location0, location1)`
 
 - Sends `title_only`, `results_per_page=50` and `max_days_old`.
-- A city search (`where` set) also sends `distance=30` (km), set by Python. Adzuna's default is 5.
-- `location0` and `location1` are used only for a widened state (`location0=India`, `location1=Kerala`)
-  and replace `where`.
+- A city search also sends `distance=30` (km), set by Python. Adzuna's default is 5.
+- `location0` and `location1` are used for a state, whether asked for or widened to
+  (`location0=India`, `location1=Kerala`), and replace `where` and `distance`. The plan says whether
+  the place is a city (`where_is_city`).
 - Titles never carry a level word. Python removes senior, sr, junior, jr, a leading "lead",
   mid-level and entry-level from the role, the variants and the model's search calls. The level asked
   for is kept in the request and appears only beside the pay line's level mix.

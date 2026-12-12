@@ -56,6 +56,9 @@ class SearchPlan(BaseModel):
     title_variants: list[str] = Field(description="2-4 job titles, most common first")
     where: str = Field(description="City or region; empty string for country-wide")
     country: str = Field(description="Two-letter country code")
+    where_is_city: bool = Field(
+        default=True, description="False if where is a state or region, such as Texas or Kerala"
+    )
     max_days_old: Literal[30, 60, 90] = 30
     target_n: int = Field(default=100, description="Set by the program; leave unchanged")
     state: str = Field(default="", description="Set by the program; leave empty")

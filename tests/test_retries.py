@@ -90,3 +90,11 @@ def test_with_no_new_title_an_empty_one_is_not_searched_again(monkeypatch, sent)
         in (notes["widenings"])
     )
     assert result["brief"]["summary"].startswith("No data")
+
+
+def test_a_state_is_searched_as_an_area_without_a_radius(monkeypatch, sent):
+    rust_run(monkeypatch, ["Rust Developer"], ["Rust Engineer", "Rust Coder"], where_is_city=False)
+    first, second, third = sent
+    assert (first["location0"], first["location1"]) == ("India", "kochi")
+    assert not {"where", "distance"} & set(first)
+    assert "location1" not in third  # a state widens to the whole country, not to another state

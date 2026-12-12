@@ -430,3 +430,9 @@
 - **Options:** tell the model; refuse the call and let it choose again; set the title in Python.
 - **Chosen:** Python sets the title of a retry's first search: the untried title with the fewest words. Later searches are the model's, except titles that found nothing. A refusal would cost a model turn, and two refusals end a round with nothing searched.
 - **Trade-off:** the model does not choose that one title, only the list it comes from. A title with no posting in the city is not tried statewide, although one might exist there.
+
+## A named state is searched as an area
+- **Context:** the 30 km radius went to every search with a place, so "Texas" would have been a circle around the middle of the state.
+- **Options:** the radius everywhere; `where` without a radius (Adzuna still defaults to 5 km); `location0`/`location1`.
+- **Chosen:** the planner says whether the place is a city. A state is sent as `location0`/`location1`, as a widened state already is.
+- **Trade-off:** this relies on the planner's answer, and the `location` form has returned postings in no recording yet.
