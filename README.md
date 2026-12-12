@@ -30,16 +30,14 @@ The two responses saved so far were recorded with an older search parameter, so 
 currently reports "no data". Recording it again is tracked in issue #11.
 
 ## Graph
-Generated with `build_graph().get_graph().draw_mermaid()`.
+Generated from the compiled graph; after changing the graph, run
+`python scripts/update_graph_diagram.py`. Solid arrows always run; dotted arrows are conditional.
 
+<!-- graph:start -->
 ```mermaid
----
-config:
-  flowchart:
-    curve: linear
----
+%%{init: {'theme': 'neutral'}}%%
 graph TD;
-	__start__([<p>__start__</p>]):::first
+	__start__([<p>__start__</p>])
 	intake(intake)
 	assess_clarity(assess_clarity)
 	ask_user(ask_user)
@@ -51,17 +49,18 @@ graph TD;
 	analyse_batch(analyse_batch)
 	compute_metrics(compute_metrics)
 	write_brief(write_brief)
-	__end__([<p>__end__</p>]):::last
+	__end__([<p>__end__</p>])
 	__start__ --> intake;
 	analyse_batch --> compute_metrics;
 	ask_user --> assess_clarity;
-	assess_clarity -.-> ask_user;
-	assess_clarity -.-> plan_search;
+	assess_clarity -. &nbsp;no role&nbsp; .-> __end__;
+	assess_clarity -. &nbsp;unclear&nbsp; .-> ask_user;
+	assess_clarity -. &nbsp;clear&nbsp; .-> plan_search;
 	broaden_plan --> fetch_agent;
 	compute_metrics --> write_brief;
-	dedupe_filter -.-> analyse_batch;
-	dedupe_filter -.-> broaden_plan;
-	dedupe_filter -.-> compute_metrics;
+	dedupe_filter -. &nbsp;enough or retries used&nbsp; .-> analyse_batch;
+	dedupe_filter -. &nbsp;too few&nbsp; .-> broaden_plan;
+	dedupe_filter -. &nbsp;no postings&nbsp; .-> compute_metrics;
 	fetch_agent -.-> dedupe_filter;
 	fetch_agent -.-> tools;
 	intake --> assess_clarity;
@@ -69,7 +68,5 @@ graph TD;
 	tools -.-> dedupe_filter;
 	tools -.-> fetch_agent;
 	write_brief --> __end__;
-	classDef default fill:#f2f0ff,line-height:1.2
-	classDef first fill-opacity:0
-	classDef last fill:#bfb6fc
 ```
+<!-- graph:end -->

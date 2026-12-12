@@ -2,7 +2,6 @@
 
 import logging
 
-from langgraph.graph import END
 from langgraph.types import interrupt
 
 from scout import fallbacks, llm, metrics
@@ -112,8 +111,8 @@ def assess_clarity(state: ScoutState) -> dict:
 def route_after_assess(state: ScoutState) -> str:
     """The clarify-or-skip conditional edge, plus the stop when there is no role."""
     if state["stop_reason"]:
-        return END
-    return "ask_user" if state["pending_questions"] else "plan_search"
+        return "no role"
+    return "unclear" if state["pending_questions"] else "clear"
 
 
 @logged

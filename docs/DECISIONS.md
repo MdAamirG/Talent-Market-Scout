@@ -387,3 +387,9 @@
 - **Options:** a Python check on the variants; a tighter instruction.
 - **Chosen:** the planning and broadening prompts say so, with examples. A Python check would also throw out true variants such as "MIS Executive".
 - **Trade-off:** it relies on the model. For a broad title such as "General Manager" it still lists neighbouring jobs like "Branch Manager"; the searches in the run notes show this.
+
+## The README diagram is generated, restyled and labelled
+- **Context:** LangGraph's default Mermaid styling is pale fill with faint text, unreadable on GitHub's dark background, and the pasted diagram could drift from the code.
+- **Options:** hand-written Mermaid; the raw output; a script that cleans the raw output.
+- **Chosen:** `scripts/update_graph_diagram.py` removes LangGraph's config block and styles, adds the `neutral` theme and writes the README between two markers. A test fails when the README is out of date. The two routing edges are mapped from labels in `graph.py`, so the diagram shows them.
+- **Trade-off:** the script depends on the shape of `draw_mermaid()`'s output, and the routing functions return labels instead of node names.

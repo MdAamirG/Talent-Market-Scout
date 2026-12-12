@@ -45,8 +45,11 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
 
     graph.add_edge(START, "intake")
     graph.add_edge("intake", "assess_clarity")
+    # The two routing decisions are mapped from labels, which the generated diagram shows.
     graph.add_conditional_edges(
-        "assess_clarity", clarify.route_after_assess, ["ask_user", "plan_search", END]
+        "assess_clarity",
+        clarify.route_after_assess,
+        {"clear": "plan_search", "unclear": "ask_user", "no role": END},
     )
     graph.add_edge("ask_user", "assess_clarity")
     graph.add_edge("plan_search", "fetch_agent")
@@ -54,8 +57,12 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_conditional_edges("tools", fetch.route_after_tools, ["fetch_agent", "dedupe_filter"])
     graph.add_conditional_edges(
         "dedupe_filter",
-        fetch.route_after_filter,
-        ["broaden_plan", "analyse_batch", "compute_metrics"],
+        fetch.route_after_filter,  # a list of Send goes straight to analyse_batch
+        {
+            "too few": "broaden_plan",
+            "enough or retries used": "analyse_batch",
+            "no postings": "compute_metrics",
+        },
     )
     graph.add_edge("broaden_plan", "fetch_agent")
     graph.add_edge("analyse_batch", "compute_metrics")  # runs once, after every batch is done

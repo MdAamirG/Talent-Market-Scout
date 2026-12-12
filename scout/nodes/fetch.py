@@ -330,9 +330,9 @@ def route_after_filter(state: ScoutState) -> str | list[Send]:
     postings = state["postings"]
     can_search = state["search_failures"] < MAX_FAILED_SEARCHES
     if len(postings) < metrics.ENOUGH and state["fetch_attempts"] < MAX_ROUNDS and can_search:
-        return "broaden_plan"
+        return "too few"
     if not postings:
-        return "compute_metrics"  # an empty list of Sends would end the run with no brief
+        return "no postings"  # an empty list of Sends would end the run with no brief
     return [Send("analyse_batch", {"batch": batch}) for batch in batches(postings)]
 
 
