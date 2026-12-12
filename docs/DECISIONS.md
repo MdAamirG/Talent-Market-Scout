@@ -257,3 +257,27 @@
 - **Context:** the India-wide `title_only` count for Data Analyst is unknown, and the demo needs more than 200 postings.
 - **Chosen:** after the first demo call, if Adzuna's total count is under 250, stop and ask before making the other four.
 - **Trade-off:** the demo recording takes two steps.
+
+## Model chain: flash-lite first, then the rest
+- **Context:** the free limits on this key are 15 requests a minute and 500 a day each for `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite`, against 5 a minute and 20 a day each for `gemini-3.8-flash` and `gemini-3.6-flash`. With 3.8-flash as primary, the three recordings did not fit in a day. This replaces the model IDs in "Gemini model IDs and sampling settings".
+- **Options:** flash-lite for extraction only; flash-lite while developing and 3.8-flash to record; spread recordings over two days; a billing key; a new chain for every call.
+- **Chosen:** `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.8-flash` → `gemini-3.6-flash` → OpenRouter, the same for every call, with no routing by task. Each model has its own quota. Thinking level and sampling settings are unchanged.
+- **Trade-off:** extraction and prose come from a lite model. One chain is easier to explain than routing.
+
+## One rate limiter at 12 requests a minute
+- **Context:** the primary allows 15 a minute. This replaces the default of 4.
+- **Options:** one shared limiter; a limiter per model.
+- **Chosen:** `LLM_RPM`, default 12, shared by all Gemini models.
+- **Trade-off:** 12 is above the flash models' 5 a minute. They are reached only after both lite models fail, and a 429 there passes the call to the next model.
+
+## The answering model is recorded for every call
+- **Context:** any call in a run can be answered by a different model.
+- **Options:** one model name per run; one per node; one per call.
+- **Chosen:** run notes list `model_used` for every model call, with the node that made it.
+- **Trade-off:** longer run notes.
+
+## No billing key
+- **Context:** development, recordings and the interview all draw on free quotas.
+- **Options:** a billing key; a scripted model and a cache.
+- **Chosen:** tests use a scripted model, manual reruns use `SCOUT_CACHE=1`, recordings use `SCOUT_CACHE=0`. No billing key.
+- **Trade-off:** if every quota runs out, a run falls back to the Python templates until the quotas reset.

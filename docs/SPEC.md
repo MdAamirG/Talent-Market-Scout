@@ -204,10 +204,10 @@ Low, "no postings retrieved; outlook not assessable".
 **Run notes:** questions asked, answers given, assumptions, target, postings analysed, excluded count
 and examples, labelled total counts, rounds and widenings (with date window), searches, replay misses,
 location-unclear count, pay rules and unreadable count, outliers removed, thin-pay note, postings
-naming a skill, rejected skills, models used per node, fallbacks, errors.
+naming a skill, rejected skills, `model_used` for every model call (with its node), fallbacks, errors.
 
 **State added:** run settings, `headline_count`, `total_counts`, `batch_results` (append reducer),
-`metrics`, `models_used` (merge reducer).
+`metrics`, `models_used` (append reducer, one entry per model call).
 
 ## 8. Phase 3: robustness
 
@@ -222,9 +222,13 @@ naming a skill, rejected skills, models used per node, fallbacks, errors.
 | Jobs API down or budget spent | "No data" brief, not a crash |
 | No usable role | Stop with a clear message |
 
-- `LLM_RPM` sets the rate limit (default 4). The limiter spaces parallel batch calls.
-- **Models used:** a callback records `response_metadata["model_name"]` per node. Checked: it works
-  with structured output. The answering model can differ between calls in one run.
+- **Model chain,** the same for every call: `gemini-3.5-flash-lite` (`GEMINI_MODEL`) →
+  `gemini-3.1-flash-lite` (`GEMINI_FALLBACK_MODEL`) → `gemini-3.8-flash` → `gemini-3.6-flash` →
+  OpenRouter (when `OPENROUTER_API_KEY` is set). Low thinking level on every Gemini model.
+- `LLM_RPM` sets the rate limit (default 12), one limiter for all Gemini models. It spaces parallel
+  batch calls.
+- **Model used:** a callback records `response_metadata["model_name"]` for every call, with the node
+  that made it. Checked: it works with structured output.
 - Edge cases to run: the 250-posting demo, "Rust developer, Kochi", "Manager, India".
 
 ## 9. Phase 4: interface and deliverables
@@ -262,7 +266,7 @@ one-page WRITEUP.md; deployment on Monday.
 | 2a. `metrics.py` and its tests | All section 10 metric tests pass |
 | 2b. Jobs layer changes | Section 1 fixes in place; limits tested |
 | 2c. Broaden loop, Send, brief, Markdown | A run on fake data produces a full JSON and Markdown brief |
-| 3. Fallbacks, `LLM_RPM`, model record | Each row of section 8 has a test |
+| 3. Model chain, `LLM_RPM`, per-call model record, fallbacks | Each row of section 8 has a test |
 | Recordings (section 12) | Three fixture sets saved, ledger shown after each |
 | 4. Streamlit, samples, README, WRITEUP, deploy | Submission checklist ticked |
 
@@ -284,24 +288,17 @@ one-page WRITEUP.md; deployment on Monday.
 
 ## 13. Risks and open items
 
-**Gemini quota (decide before recording).** The free tier allows `gemini-3.8-flash` **20 requests per
-day** (seen in a 429 response on 12 December). The fallback to `gemini-3.5-flash-lite` took over
-cleanly; its own daily limit is not yet known. Estimated model calls:
+**Gemini quota (settled 12 December).** Free limits on this key:
 
-| Run | Calls |
-|---|---|
-| Clear | 7 to 8 |
-| Ambiguous | 12 or more |
-| 250 demo | about 13 |
+| Model | Requests a minute | Requests a day |
+|---|---|---|
+| `gemini-3.5-flash-lite` | 15 | 500 |
+| `gemini-3.1-flash-lite` | 15 | 500 |
+| `gemini-3.8-flash` | 5 | 20 |
+| `gemini-3.6-flash` | 5 | 20 |
 
-That is over 30 for one pass of the three recordings, before any development, test or interview run.
-Options, none chosen yet:
-
-1. Use flash-lite for `analyse_batch`, keeping the primary for planning and prose.
-2. Set `GEMINI_MODEL` to flash-lite while developing, and switch back to record.
-3. Spread the recordings over Sunday and Monday.
-4. `SCOUT_CACHE=1` for development reruns.
-5. Use a key with billing enabled on recording and interview days.
+A run takes about 7 to 13 model calls, so the primary's 500 a day covers recordings and rehearsals.
+No billing key. Development uses the scripted model in tests and `SCOUT_CACHE=1` for manual reruns.
 
 **Also untested:** `title_only` result counts and relevance; `location0`/`location1`; whether the demo
 keeps more than 200 postings after filtering (it needs at least 80% of 250).
@@ -310,7 +307,7 @@ keeps more than 200 postings after filtering (it needs at least 80% of 250).
 
 ## 14. Added by this spec
 
-These fill gaps in the decisions. Change any of them before Phase 2 starts.
+These fill gaps in the decisions. Approved by the owner on 12 December.
 
 - Recency and the outlook's 7-day, employer and senior signals follow the area rule of section 6.2.
 - `n_postings` equals the number of evidence IDs, which is the sample that sets confidence.

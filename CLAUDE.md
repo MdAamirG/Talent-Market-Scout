@@ -90,12 +90,14 @@ headline_count and total_counts (Adzuna `count`), batch_results (operator.add re
 fan-in), metrics, models_used, brief, errors.
 
 ## LLM setup (free tiers only)
-- Primary: `GEMINI_MODEL=gemini-3.8-flash` via `langchain-google-genai`.
-- Fallbacks via `.with_fallbacks([...])`: `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` → OpenRouter free
-  model or NVIDIA NIM (OpenAI-compatible via `langchain-openai` with base_url).
+- Primary: `GEMINI_MODEL=gemini-3.5-flash-lite` via `langchain-google-genai`.
+- Fallbacks via `.with_fallbacks([...])`, the same chain for every call:
+  `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite` → `gemini-3.8-flash` → `gemini-3.6-flash` → OpenRouter
+  free model (OpenAI-compatible via `langchain-openai` with base_url).
 - Gemini calls use a low thinking level. Do not set `temperature`, `top_p` or `top_k`.
-- `InMemoryRateLimiter` from `langchain_core.rate_limiters`, `LLM_RPM` requests/min (default 4).
-- Daily quota: `gemini-3.8-flash` allows only 20 free requests per day. See `docs/SPEC.md` section 13.
+- `InMemoryRateLimiter` from `langchain_core.rate_limiters`, `LLM_RPM` requests/min (default 12).
+- Daily quotas: 500 for each flash-lite model, 20 for each flash model (`docs/SPEC.md` section 13). No
+  billing key.
 - Structured output retries: on validation error retry once, then fall back to next model.
 - Dev-only: `set_llm_cache(SQLiteCache(".cache.db"))` behind an env flag `SCOUT_CACHE=1` (LLM responses
   only; job responses use fixtures).
@@ -157,7 +159,7 @@ Full rules are in `docs/SPEC.md` section 6.
 summary (2–3 sentences), insights: list[Insight{text, dimension, area, confidence, n_postings,
 evidence_ids}], recommendations {job_title, salary_band, top_skills}, hiring_outlook {label:
 Favourable|Competitive|Hard to fill, reason, confidence}, run_notes (full list in `docs/SPEC.md`
-section 7, including models used per node). Python writes the insight sentences and recommendations;
+section 7, including `model_used` for every model call). Python writes the insight sentences and recommendations;
 the LLM writes the summary and outlook reason, and Python checks their numbers.
 
 ## Phases (work in this order; each ends with a working run)
