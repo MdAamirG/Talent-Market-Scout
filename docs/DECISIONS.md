@@ -54,3 +54,206 @@
 - **Options:** put the postings in the tool message, or return them as the message's artifact.
 - **Chosen:** `response_format="content_and_artifact"`. The model reads a short summary; the `tools` node copies the artifact into `raw_postings`, records misses and errors, and enforces the 6-call cap.
 - **Trade-off:** the model picks its next search from counts and titles only, not the descriptions.
+
+## Relevant postings are decided by a title rule in Python
+- **Context:** search results include other jobs. On the recorded Data Analyst, Bangalore results, page 1 was all relevant and page 2 mostly was not.
+- **Options:** a title rule in Python, or an LLM relevance label on each posting.
+- **Chosen:** a posting is relevant if its normalised title contains all the words of the requested role, or of one of the search plan's title variants. Normalising means lowercase, punctuation removed, "analyst", "analysis" and "analytics" treated as one stem, and seniority words (senior, sr, junior, jr, lead) ignored. The filter runs before the enough-postings check. Run notes show how many postings were excluded and 3 to 5 example titles.
+- **Trade-off:** real matches under unlisted titles are dropped. The shared stem also lets a few near misses in, such as "Data & Analytics Engineer". Ignoring seniority means a request for senior roles counts junior ones too.
+
+## "Enough" means 30 relevant postings
+- **Context:** below a threshold the agent broadens the search and fetches again, and every extra round spends live calls. CLAUDE.md suggested 40.
+- **Options:** 40, or 30 to match the High-confidence bar.
+- **Chosen:** 30 relevant postings after deduplication. The threshold and the High-confidence bar are one constant, so they cannot drift apart.
+- **Trade-off:** less headroom than 40. Reaching 30 postings does not make pay insights High, because those count only the postings that disclose pay; run notes say so explicitly when few do.
+
+## Broadening follows a fixed order, and every posting is tagged
+- **Context:** with fewer than 30 relevant postings there are two retries. Location is the change that distorts the brief most.
+- **Options:** let the model choose what to widen, or fix the order in Python.
+- **Chosen:** retry 1 keeps the place, adds title variants and raises the posting age limit from 30 to 90 days. Retry 2 widens the place (city to state, or state to country); if the search is already country-wide it only adds titles. The model supplies the new titles and the area name. Each retry gets its own search limit and sees the new plan. Postings from earlier rounds are kept, and each is tagged with the fetch round and search area it came from. The brief states every widening, reports original-area against widened-area counts, and notes in the recency figures when the 90-day window was used.
+- **Trade-off:** less adaptive than a model-chosen order, but predictable, testable and easy to explain.
+
+## Original and widened areas are counted by the job's own location
+- **Context:** a widened search also returns jobs in the original city, so counting by which search found a posting would understate the city.
+- **Options:** count by the search that found the posting, or by the posting's own location.
+- **Chosen:** by the posting's location (`location.area` and `display_name`), with a small hand-written city alias map (Bangalore/Bengaluru, Kochi/Cochin, Gurgaon/Gurugram). A posting with only a state-level location counts as outside the city, and run notes count these separately as "location unclear". The round-and-area tag is kept for traceability.
+- **Trade-off:** the city count is a lower bound, since some state-level postings may be in the city. The alias map has to be maintained by hand.
+
+## Fetch target of 100, with a call limit per round
+- **Context:** the enough threshold (30) decides whether to broaden. How many postings to collect is a separate question, and every page costs a live call. On the first recorded search, page 2 added about 15 relevant postings and no disclosed salaries.
+- **Options:** stop each round at 30, or collect up to a larger target.
+- **Chosen:** a default target of 100 relevant postings, set with a `--target` CLI flag and held as `target_n` in the `SearchPlan`, so it appears in state and run notes. Each round stops when the target is reached. A round makes at most 4 searches, or `ceil(target/50) + 1` when the target is above 200. Search order: page 1 of the main title, then other title variants, then deeper pages. Each tool result reports the running relevant count.
+- **Trade-off:** larger samples than stopping at 30, for more live calls: up to 12 for a default request that broadens twice.
+
+## Narrow each search at the API
+- **Context:** broad keyword search returned many other jobs, which wastes live calls.
+- **Options:** filter only after fetching, or also narrow the query.
+- **Chosen:** 50 results per page, `title_only` for the job title, `what_exclude` for obvious noise, and `category` when the role is ambiguous. The Python title rule still applies afterwards. Measure the relevance rate on the next recorded run and log it. Parameter names were checked against Adzuna's published API spec, not with a live call.
+- **Trade-off:** searches saved with the old `what` parameter no longer match, so Data Analyst, Bangalore has to be recorded again.
+
+## INR pay period: text cues first, then bands, never a guess
+- **Context:** postings give numbers without a period. The spec's rule (under ₹2,00,000 is monthly) would read a real ₹1,80,000 annual salary as ₹21.6 lakh.
+- **Options:** one cut-off, or bands with an ambiguous range that is excluded.
+- **Chosen:** if the title or snippet states the period ("per month", "/month", "p.m.", "LPA", "per annum", "p.a.", "lakh"), use that. Otherwise: under ₹10,000 is unusable; ₹10,000 to ₹99,999 is monthly (×12); ₹1,00,000 to ₹1,99,999 is ambiguous and excluded; ₹2,00,000 and above is annual. If `salary_min` and `salary_max` fall in different bands, exclude the salary. Each salary records which rule read it, and run notes count the excluded ones. US and GB figures keep the simple hourly-or-annual rule.
+- **Trade-off:** some real salaries are dropped from an already small sample.
+
+## A period word counts only when it is about pay
+- **Context:** in the recorded postings, the only "pm" wording is shift times. Text such as "5 lakh records per month" would also read as a pay period.
+- **Options:** match the cue words anywhere, or only next to pay wording.
+- **Chosen:** a cue counts only in the same sentence as a pay word or currency sign (salary, CTC, stipend, pay, compensation, ₹, Rs, INR); "LPA" counts on its own. "lakh" sets the unit, not the period. A sentence with two different periods excludes the salary. With no cue that passes, the bands apply.
+- **Required tests** (written with `metrics.py` in Phase 2): "Shift: 2 pm to 11 pm" has no cue; "5 lakh records per month" has no cue; "₹1.5 lakh per month" is monthly; "6–8 LPA" is annual; a sentence with two conflicting periods is excluded.
+- **Trade-off:** a cue written far from any pay word is missed, and that salary falls back to the bands.
+
+## Only pay in the salary fields counts as disclosed
+- **Context:** 7 of the 100 recorded postings have pay in Adzuna's salary fields. One more states it only in the snippet.
+- **Options:** salary fields only, or also pull amounts out of snippet text.
+- **Chosen:** salary fields only, excluding predicted ones, and the brief says so. Snippet text is read only for the pay period of those figures. The annual cues also include "a year", "per year", "annually" and "yearly", and the monthly cues "a month" and "monthly", all still only next to pay wording. Extracting salaries from snippets goes in the write-up's "What's next".
+- **Trade-off:** a slight undercount of who discloses pay.
+
+## A pay band needs at least 5 disclosed salaries
+- **Context:** only 6 relevant postings in the recorded search disclose pay, and a niche role may have one or two. A median of two numbers looks like a statistic but is not one.
+- **Options:** always show a band marked Low, or require a minimum number of salaries.
+- **Chosen:** with 5 or more, show the median and 25th to 75th percentile, marked Low until there are 10. With 1 to 4, show no median or band: the recommended salary band reads "not enough disclosed pay to recommend a band" and lists the individual figures with their posting IDs. With none, say no posting disclosed pay. Run notes say pay is thin whenever fewer than 10 postings disclose it.
+- **Trade-off:** some niche searches get no headline pay figure.
+
+## City first, then a labelled wider area, for pay, skills and employers
+- **Context:** after widening, pooled figures can be mostly about somewhere else.
+- **Options:** pool everything, never use wider-area postings, or fall back to the wider area with a label.
+- **Chosen:** pay, skill and top-employer insights use original-city postings when there are at least 5 of them (for pay, 5 disclosed salaries). With fewer, the city figures are listed individually and the insight is computed over the widened area (city postings included) if that has at least 5, labelled with the area. If neither has 5, say so and list the figures. Every insight names the area it covers. A wider-area insight gets one confidence level lower than the same n would get for the city.
+- **Trade-off:** more logic in `metrics.py`, and niche briefs carry visibly weaker insights.
+
+## Skills are extracted openly, then checked against the posting's text
+- **Context:** snippets are cut at 500 characters, and a model reading one can add skills it expects rather than skills it sees.
+- **Options:** open extraction by the model, or a fixed skill list.
+- **Chosen:** the model lists the hard skills and tools each posting names. Python merges spellings with the alias map and keeps a skill only if it, or an alias, appears in that posting's title or snippet as a whole word, ignoring case. One and two letter skills need the exact case or a separator around them ("R,", "R/", "(R)"). Rejected skills are counted in run notes. Soft skills are left out.
+- **Required tests** (written with `metrics.py` in Phase 2): "R" and "Go" match only as standalone skills; "excellent communication" does not match Excel.
+- **Trade-off:** implied skills are lost, and two spellings the alias map does not know are counted separately.
+
+## Short skill names reject joined punctuation
+- **Context:** every standalone "R" in the recorded postings was "Clinical/R&D".
+- **Options:** exact case or any separator, or exact case and a separator other than "&", "-" and apostrophes.
+- **Chosen:** for one and two letter skills, require the exact case and a separator, and reject a match joined by "&", "-" or an apostrophe ("R&D", "C-suite", "Go-to-market").
+- **Required test:** "Clinical/R&D" does not match R.
+- **Trade-off:** "R-based" is missed.
+
+## Skill shares are over all relevant postings
+- **Context:** only 10 of 64 relevant recorded postings name a common skill, because snippets are truncated.
+- **Options:** share over all relevant postings, or only over those that name a skill.
+- **Chosen:** over all relevant postings, worded "named in at least N of M". Skill confidence counts the postings that name a skill. Report the top 5 skills that appear at least twice. The brief notes that snippets are truncated.
+- **Trade-off:** percentages look low and are lower bounds.
+
+## Seniority is read by the model and does not filter pay
+- **Context:** titles alone leave most postings unstated (45 of 64).
+- **Options:** titles only, or the model reads title and snippet; filter pay by requested seniority or not.
+- **Chosen:** the model labels each posting junior, mid, senior or unstated. Pay is not filtered; the level mix is shown beside the figures.
+- **Trade-off:** a request for senior roles gets a band that includes other levels.
+
+## Salary outliers are removed only with 8 or more figures
+- **Context:** with 5 or 6 salaries, the 1.5×IQR rule can discard real senior pay.
+- **Options:** always apply it, or only above a minimum sample.
+- **Chosen:** apply it only with 8 or more salaries, and count what it removes.
+- **Trade-off:** a bad figure can stay in a small sample.
+
+## Confidence levels and how downgrades combine
+- **Context:** several things weaken an insight at once.
+- **Options:** take the single worst downgrade, or add them up.
+- **Chosen:** High is n ≥ 30, Medium 10 to 29, Low under 10. Pay counts disclosed salaries, skills count postings naming a skill, the rest count relevant postings. Retries are used up when there are still under 30 after the third round. Downgrades add up and never go below Low. A skill result from keyword fallback is always Low.
+- **Trade-off:** niche briefs are mostly Low, which is accurate but looks weak.
+
+## Recency reports the 7-day share
+- **Context:** with a 30-day search, the 30-day share is always 100%.
+- **Options:** report both shares, or the 30-day share only when it means something.
+- **Chosen:** the 7-day share, measured from the capture date. The 30-day share appears only when the 90-day window was used.
+- **Trade-off:** a single recency figure for most briefs.
+
+## Employer names are matched without an alias map
+- **Context:** the same employer can be written with different legal suffixes.
+- **Options:** exact names, suffix stripping, or a hand-written alias map.
+- **Chosen:** ignore case and spacing and strip common suffixes (Pvt Ltd, Private Limited, Ltd, Inc, LLP, Technologies). No alias map. Staffing agencies stay in.
+- **Trade-off:** differently named parts of one company count separately, and agencies can inflate the employer spread.
+
+## Hiring outlook is a points score
+- **Context:** the assessment requires exactly one of Favourable, Competitive or Hard to fill. The API shows demand, not supply.
+- **Options:** let the model judge, or score fixed signals in Python; add an "insufficient data" label or not.
+- **Chosen:** from the hirer's side. Total count for the main title in the original area: under 100 scores 0, 100 to 499 scores 1, 500 or more scores 2. One point each for: 40% or more posted in the last 7 days; top 5 employers holding under 25%; senior share 40% or more, used only when at least half the postings state a level. 0 to 1 is Favourable, 2 to 3 Competitive, 4 to 5 Hard to fill. No fourth label: under 10 relevant postings the label still comes from the table, is tagged Low confidence, and the reason says the data is thin.
+- **Trade-off:** a rare role with few openings can read as Favourable although it is hard to hire for.
+
+## Python writes the insights and checks the model's prose
+- **Context:** every number must trace to postings.
+- **Options:** the model writes all prose, or Python writes the numeric sentences.
+- **Chosen:** five insights (demand, pay, skills, employers, recency), each written by Python from a template, with its area, confidence, `n_postings` and all evidence IDs in JSON; Markdown links the first 5. The model writes only the summary and the outlook reason. Python checks every number in that prose against the metrics; on a mismatch it retries once, then uses a template sentence. Recommended job title (most common normalised title), salary band (P25 to P75) and top 5 skills are computed in Python.
+- **Trade-off:** the insight sentences read as templated.
+
+## Batch analysis always uses Send
+- **Context:** parallel batches must trigger above 200 postings, and the free tier limits requests per minute.
+- **Options:** fan out only above 200, or always.
+- **Chosen:** always, in batches of 75. The rate limit is a setting (`LLM_RPM`, default 4). The README says the limiter spaces the calls.
+- **Trade-off:** no faster on the free tier, and a 250-posting run takes about 13 model calls, above the 8 to 10 target.
+
+## A model failure degrades the run instead of stopping it
+- **Context:** free-tier models can fail at any step.
+- **Options:** stop with a message, or continue with a Python fallback.
+- **Chosen:** a failed clarity check treats the request as clear and records the assumption. A failed plan uses a template plan (the role as the only title, the location as given, 30 days). Failed extraction uses keyword matching and a failed summary uses a template. With no postings, Python writes the "no data" brief without a model call. Stop only when there is no usable role.
+- **Trade-off:** a degraded run can look more complete than it is, so run notes must say what fell back.
+
+## Later searches may narrow, the first search does not
+- **Context:** `what_exclude` and `category` change Adzuna's total count.
+- **Options:** allow them everywhere, or keep the first search clean; fetch the category list or hardcode it.
+- **Chosen:** the first search uses only title, place and age. Later searches may add exclusions or a category. Category tags are hardcoded from the docs page (`it-jobs`) and from recorded responses; no category-list call.
+- **Trade-off:** roles in an unlisted category are not narrowed.
+
+## Replay shows the saved searches up front
+- **Context:** the model's queries vary between runs, so replay can miss.
+- **Options:** list saved searches only after a miss, or from the start.
+- **Chosen:** in replay mode the agent sees them from the start and may use only those matching the role and place.
+- **Trade-off:** replayed query choice is steered more than a live one.
+
+## Live-call budget keeps calls for the interview
+- **Context:** 23 calls remain and the interview needs live ones.
+- **Chosen:** at least 10 are kept for the interview and samples take at most 12. Clear sample: "Data Analyst, Bangalore", `--target 100`, about 2 calls. Ambiguous sample: "Developer, Kochi" answered "Rust developer", at most 2 searches per round, at most 6 calls; `location0`/`location1` widening is checked on this run. Send demo: "Data Analyst, India", `--target 250`. The ledger is shown after each recording, and a run over its share stops.
+- **Trade-off:** fewer recorded searches.
+
+## Streamlit keeps the paused run in a cached resource
+- **Context:** Streamlit reruns the script on every interaction, which would lose an in-memory checkpointer.
+- **Options:** build the graph on each run, or cache it.
+- **Chosen:** graph and `MemorySaver` in `st.cache_resource`, `thread_id` in `session_state`, questions in a form, resumed with `Command(resume=...)`. The screen has the request, target, node progress, brief, run notes, JSON and Markdown downloads and the recorded examples. No live switch: locally, live mode comes only from `SCOUT_LIVE=1` in `.env`; the deployed app is replay-only.
+- **Trade-off:** paused runs are lost when the server restarts.
+
+## Scope: no plan approval or Store
+- **Context:** the deadline is Monday 14 December.
+- **Chosen:** skip the plan-approval pause and the LangGraph Store. Deploy on Monday, replay-only, with keys in Streamlit secrets.
+- **Trade-off:** two optional items are left out.
+
+## Skill insights drop one confidence level
+- **Context:** snippets are truncated, so skill counts rest on partial text.
+- **Options:** the same levels as other insights, or one level lower.
+- **Chosen:** one level lower. 10 postings naming a skill is Low, and Medium is the best a skill insight can be. Other downgrades still add to this.
+- **Trade-off:** a skill insight never reads High, even over a large sample.
+
+## Sample recordings get 12 calls
+- **Context:** the earlier per-sample shares added to 14, and the demo cannot reuse the clear run's pages because it searches all of India.
+- **Chosen:** clear 2, ambiguous 5 (2, 2, 1 across rounds), Send demo 5, leaving 11 for the interview. The demo is "Data Analyst, India": dedupe removed 1 of 100 postings in the recorded searches, while a generic title such as "Software Engineer" is likely to repeat per company and city. A sixth demo call needs the owner's approval first.
+- **Trade-off:** five pages give at most 250 postings, so the demo passes 200 only if at least 80% survive filtering. Untested with `title_only`.
+
+## Fallbacks when the model is completely down
+- **Context:** without the clarity check nothing splits the request, and the fetch agent needs the model to choose queries.
+- **Options:** stop, or parse and search in Python.
+- **Chosen:** Python splits the request at the first comma into role and location. A small lookup sets the country (Indian cities and states to `in`, US states and cities to `us`, UK cities to `gb`), defaulting to India when nothing matches. If the fetch agent's model fails, Python runs page 1 of the template plan. All of this is recorded as assumptions, including that the model did not choose the query.
+- **Trade-off:** in this failure case only, the query is not model-chosen, and the lookup covers few places.
+
+## Outlook with no postings
+- **Context:** the points table gives 0, which would read as Favourable.
+- **Options:** follow the table, or report the middle label.
+- **Chosen:** "Competitive", tagged Low, with the reason "no postings retrieved; outlook not assessable".
+- **Trade-off:** the label is a placeholder, and only the reason and confidence say so.
+
+## The city needs 5 postings that name a skill
+- **Context:** a city can have many postings of which very few name a skill.
+- **Options:** count 5 city postings, or 5 city postings that name a skill.
+- **Chosen:** for skills, the 5 that decide city against wider area are postings naming a verified skill, the same way pay counts disclosed salaries.
+- **Trade-off:** skill insights fall back to the wider area more often.
+
+## The demo stops after one call if the count is too small
+- **Context:** the India-wide `title_only` count for Data Analyst is unknown, and the demo needs more than 200 postings.
+- **Chosen:** after the first demo call, if Adzuna's total count is under 250, stop and ask before making the other four.
+- **Trade-off:** the demo recording takes two steps.
