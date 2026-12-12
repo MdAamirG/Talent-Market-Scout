@@ -1,0 +1,13 @@
+langgraph
+langchain
+langchain-core
+langchain-community
+langchain-google-genai
+langchain-openai
+pydantic>=2
+httpx
+tenacity
+python-dotenv
+streamlit
+pytest
+ruff

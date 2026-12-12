@@ -1,0 +1,166 @@
+# Talent Market Scout Agent — project spec for Claude Code
+
+## What this is
+A take-home assessment (deadline: Mon 14 Dec 2026, 11:30 PM IST). A human-in-the-loop agent built with
+LangGraph + LangChain that turns a hiring request ("Data Analyst, Bangalore") into an evidence-backed
+talent market brief: open-job volume, pay, top skills, hiring outlook.
+
+The author must be able to explain every line in a live interview. Prefer simple, readable code over
+clever abstractions. Add short docstrings explaining *why*, not just *what*.
+
+## Hard requirements (graded — never drop these)
+- LangGraph `StateGraph` with a typed state schema (every field documented).
+- Clarifying pause via `interrupt()`, resumed with `Command(resume=...)`.
+- Checkpointer (`MemorySaver`) so a paused run resumes on the same `thread_id`.
+- Conditional edges for: (1) clarify vs skip, (2) enough postings vs broaden-and-refetch (max 2 retries).
+- Jobs API exposed as a LangChain `@tool`, bound to the model with `bind_tools`; the model chooses queries.
+- Brief produced via Pydantic models + `with_structured_output`, never parsed from free text.
+- Brief output as JSON **and** Markdown.
+- No secrets in repo. `.env` gitignored; `.env.example` committed. Never commit the assessment PDF.
+
+## Core design principle: LLM extracts, Python computes
+"Every number traces back to real postings" is 20% of the grade.
+- LLM jobs: assess clarity + write questions, draft search plan, choose tool calls, extract per-posting
+  skills/seniority (structured), write summary/reasons in prose.
+- Python jobs: ALL counts, medians, IQR, % disclosing pay, top employers, recency, skill frequencies,
+  confidence tags, hiring outlook label.
+- Every insight carries `n_postings` and `evidence_ids` (Adzuna posting IDs).
+- The brief-writer LLM receives the computed metrics and is instructed to use only those numbers.
+
+## Repo layout
+```
+scout/
+  state.py        # TypedDict/Pydantic state + reducers
+  schemas.py      # Pydantic: HiringRequest, ClarityAssessment, SearchPlan, PostingExtraction,
+                  #           BatchResult, Insight, Recommendations, HiringOutlook, RunNotes, MarketBrief
+  llm.py          # model factory: rate limiter + fallback chain
+  tools.py        # @tool search_jobs (Adzuna) with retry/backoff
+  nodes/          # one file per node or grouped logically
+  metrics.py      # pure functions: salary normalisation, skill canonicalisation, stats, confidence, outlook
+  skills_aliases.py
+  graph.py        # build_graph(checkpointer) -> compiled graph
+  render.py       # MarketBrief -> Markdown
+cli.py            # run in terminal, handles interrupts
+app.py            # Streamlit UI (Day 3)
+samples/          # two sample runs (json + md + questions asked)
+tests/            # pytest for metrics.py at minimum
+README.md, WRITEUP.md, .env.example, requirements.txt
+```
+
+## Graph
+```
+START → intake → assess_clarity ─(clear)→ plan_search → fetch_agent ⇄ tools(ToolNode)
+                      │(unclear)                              ↓
+                   ask_user [interrupt] ──→ assess_clarity   dedupe_filter
+                                                              ↓
+                                     enough? ─(no & attempts<2)→ broaden_plan → fetch_agent
+                                        │(yes or attempts used)
+                                     fan out with Send → analyse_batch (parallel)
+                                        ↓
+                                     compute_metrics (pure Python) → write_brief → END
+```
+Optional (only if time): `approve_plan` interrupt after `plan_search`.
+
+### Rules
+- `ask_user` contains ONLY the `interrupt()` call and state update. No LLM calls in it — the node
+  re-runs from the top on resume.
+- Clarification loop: at most 2 rounds. After that, proceed with explicit assumptions recorded in
+  `assumptions` and shown in run notes. Handle vague answers ("anything", "idk") this way.
+- Skip the pause entirely if the request is clear.
+- `fetch_agent`: LLM bound to `search_jobs`; cap tool calls per attempt (e.g. 6). Plan gives title
+  variants; the model decides which to call and how many pages.
+- Dedupe by Adzuna `id`, then by normalised (title, company, city).
+- Relevance filter: drop postings whose title clearly doesn't match the role (simple keyword/LLM check).
+- "Enough" threshold: target e.g. 40 relevant postings (document the choice). Broadening = more title
+  variants, wider location (city → state/country), larger `max_days_old`.
+- If still too few after 2 retries: continue and say so in the brief + lower confidence.
+- If zero postings or the API is down: end gracefully with a brief that says no data, not a crash.
+
+## State (fields to document in README)
+request, clarification_qa (list of {question, answer}), clarify_rounds, assumptions,
+search_plan, fetch_attempts, raw_postings (operator.add reducer), postings (deduped),
+total_available (Adzuna `count`), batch_results (operator.add reducer, for Send fan-in),
+metrics, brief, errors.
+
+## LLM setup (free tiers only)
+- Primary: Gemini Flash via `langchain-google-genai` (copy the exact model ID from AI Studio).
+- Fallbacks via `.with_fallbacks([...])`: Gemini Flash-Lite → OpenRouter free model or NVIDIA NIM
+  (OpenAI-compatible via `langchain-openai` with base_url).
+- `InMemoryRateLimiter` from `langchain_core.rate_limiters`, ~4 requests/min for Gemini.
+- Structured output retries: on validation error retry once, then fall back to next model.
+- Dev-only: `set_llm_cache(SQLiteCache(".cache.db"))` behind an env flag `SCOUT_CACHE=1`.
+- Skill extraction last resort: keyword matching against `skills_aliases.py`, tagged Low confidence.
+- Keep total LLM calls per run around 8–10. Batch size ~75 postings (Adzuna snippets are short).
+
+## Adzuna
+- Endpoint: `https://api.adzuna.com/v1/api/jobs/{country}/search/{page}` with `app_id`, `app_key`,
+  `what`, `where`, `results_per_page` (≤50), `max_days_old`. Country codes: `in`, `us`, `gb`, ...
+- VERIFY field names with one real call before building on them (expected: id, title,
+  company.display_name, location.display_name, location.area, description (truncated snippet),
+  created, salary_min, salary_max, salary_is_predicted, contract_time, redirect_url, category.label,
+  and top-level count).
+- `salary_is_predicted == "1"` means Adzuna estimated the salary → do NOT count as disclosed pay.
+- Retry with exponential backoff on 429/5xx/timeouts (tenacity). Return a clear error string to the
+  model on final failure instead of raising.
+- Optional dev cache of raw responses to disk.
+
+## Metrics rules (metrics.py, unit-tested)
+- Salary: use only non-predicted. Midpoint of min/max (or the single value). Infer period from
+  magnitude per currency (e.g. INR < 2,00,000 → monthly ×12; USD < 200 → hourly ×2080). Drop outliers
+  outside 1.5×IQR. Report median, P25, P75, n_disclosed, disclosure share. One currency + annual period.
+- Skills: canonicalise via alias map (Postgres→PostgreSQL, JS→JavaScript, MS Excel→Excel, PowerBI→Power BI,
+  ...), lowercase match, count once per posting (set per posting id). Report count and share.
+- Demand: n relevant postings, total_available, share posted in last 7/30 days, top 5 employers with counts.
+- Confidence (document in README): High if n ≥ 30, Medium 10–29, Low < 10.
+  Salary insights use n_disclosed instead of n. Downgrade one level if fetch retries were exhausted.
+- Hiring outlook (deterministic, documented as a demand-side heuristic since the API can't see supply):
+  based on total_available, recency share, employer spread and seniority mix. LLM only writes the reason.
+
+## Brief schema (MarketBrief)
+summary (2–3 sentences), insights: list[Insight{text, dimension, confidence, n_postings, evidence_ids}],
+recommendations {job_title, salary_band, top_skills}, hiring_outlook {label: Favourable|Competitive|Hard to fill,
+reason}, run_notes {questions_asked, answers_given, postings_analysed, total_available, fetch_attempts,
+assumptions, errors, model_used}.
+
+## Phases (work in this order; each ends with a working run)
+1. Skeleton: state, schemas, graph wiring, clarify interrupt + MemorySaver, Adzuna tool with one real
+   fetch, CLI that handles the interrupt. Dumb brief is fine.
+2. Analysis: metrics.py + tests, Send batches, structured brief, confidence, broaden/retry loop,
+   Markdown render.
+3. Robustness: fallback chain, rate limiter, API-failure path, edge cases
+   (200+ postings, niche role like "Rust developer, Kochi", vague request "Manager, India").
+4. Streamlit UI handling the interrupt (thread_id in session_state), samples/, README, WRITEUP.md.
+5. Only if time: plan-approval interrupt, deploy to Streamlit Cloud, LangGraph Store for currency pref.
+
+## Submission form checklist (each item is a checkbox reviewers see)
+Minimum bar (all must be true and demonstrable):
+- [ ] StateGraph with typed state schema
+- [ ] interrupt() + Command(resume=...) with checkpointer
+- [ ] Conditional edges: clarify vs skip; enough postings vs retry (max 2)
+- [ ] Jobs API as @tool bound to the model
+- [ ] Pydantic brief, JSON + Markdown
+- [ ] samples/clear_<role>_<city>/ and samples/ambiguous_<role>_<place>/, each with brief.json, brief.md,
+      questions.md (questions asked + answers given; "none" for the clear run)
+Good-to-have (aim for the first four):
+- [ ] Web UI that handles the pause (Streamlit)
+- [ ] Parallel batch analysis via Send (must actually trigger on >200 postings — show it in a sample or README)
+- [ ] Retries / fallback model for malformed LLM output
+- [ ] Live deployed app (Streamlit Community Cloud; keys in Streamlit secrets, never in repo)
+- [ ] Plan-approval second pause
+- [ ] LangGraph Store for currency preference across runs
+Other form fields: write-up = WRITEUP.md in repo (one page: Architecture, Human-in-the-loop, Failure modes,
+What's next). README must include Python version, setup, rate-limit notes and trade-offs.
+Before submitting: `git log -p | grep -iE "api_key|app_key|AIza"` returns nothing; no PDF in history.
+
+## Living docs Claude Code must maintain
+- `docs/DECISIONS.md` (public): after any non-trivial choice, append an entry:
+  `## <decision>` / Context / Options considered / Chosen + why / Trade-off accepted.
+- `notes/DEV_LOG.md` (private): after each phase, append what was built, what broke, how it was fixed,
+  and any limitation discovered. This feeds the "Failure modes" section of WRITEUP.md.
+- `notes/` is gitignored (personal interview prep lives there too). Never commit it.
+- README embeds the graph diagram generated from code: `graph.get_graph().draw_mermaid()`.
+
+## Conventions
+- Python 3.11+, type hints everywhere, `ruff` formatting.
+- Small, meaningful commits per step (graders read commit history).
+- Log each node's entry/exit at INFO level so the CLI run is easy to narrate in the demo.

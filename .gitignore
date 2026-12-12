@@ -1,0 +1,21 @@
+# secrets
+.env
+.streamlit/secrets.toml
+
+# private notes (interview prep, dev log)
+notes/
+
+# never commit the assessment document
+*.pdf
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# dev caches
+.cache.db
+.cache/
