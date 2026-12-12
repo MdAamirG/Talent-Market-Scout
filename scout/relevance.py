@@ -8,6 +8,7 @@ import re
 # "Data Analyst", "Data Analytics" and "Data Analysis" are the same work to a recruiter.
 STEMS = dict.fromkeys(["analyst", "analysts", "analysis", "analytics", "analytic"], "analy")
 SENIORITY_WORDS = {"senior", "sr", "junior", "jr", "lead"}
+CITY_RADIUS_KM = 30  # sent with every city search; Adzuna's default is only 5 km
 CITY_ALIASES = {"bangalore": "bengaluru", "cochin": "kochi", "gurugram": "gurgaon"}
 COUNTRY_NAMES = {"in": "India", "us": "US", "gb": "UK"}  # as Adzuna's areas spell them
 # What a model or a person may write as the place when they mean the whole country.
@@ -20,6 +21,11 @@ WHOLE_COUNTRY = {
 
 def _norm(text: str | None) -> str:
     return " ".join((text or "").lower().split())
+
+
+def in_area(area: str) -> str:
+    """An area as part of a sentence: "in Karnataka", but "within 30 km of Bangalore"."""
+    return area if area.startswith("within ") else f"in {area}"
 
 
 def title_words(title: str) -> set[str]:

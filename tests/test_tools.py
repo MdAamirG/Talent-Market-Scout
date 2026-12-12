@@ -152,6 +152,18 @@ def test_widened_state_search_replaces_where(monkeypatch):
     assert (sent["category"], sent["what_exclude"]) == ("it-jobs", "intern")
 
 
+def test_the_radius_is_sent_only_with_a_city(monkeypatch):
+    sent = capture_query(monkeypatch)
+    run(distance=30)
+    assert sent["distance"] == 30
+    sent.clear()
+    run(distance=30, location0="India", location1="Karnataka")
+    assert "distance" not in sent
+    sent.clear()
+    run(distance=30, where="")
+    assert "distance" not in sent
+
+
 def test_run_call_limit_includes_retries(monkeypatch):
     monkeypatch.setenv("SCOUT_LIVE", "1")
     requested = fake_http(monkeypatch, 429, 429)

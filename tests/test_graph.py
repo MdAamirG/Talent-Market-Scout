@@ -30,7 +30,10 @@ SEARCH = {
     "page": 1,
     "max_days_old": 30,
     "results_per_page": 50,
+    "distance": 30,
 }
+# A country or state search has no centre, so no radius.
+NO_RADIUS = {key: value for key, value in SEARCH.items() if key != "distance"}
 
 
 @pytest.fixture(autouse=True)
@@ -186,7 +189,7 @@ def turn(number: int, title: str) -> AIMessage:
 
 def test_each_retry_pulls_its_own_lever(monkeypatch):
     older = SEARCH | {"title_only": "mis executive", "max_days_old": 90}
-    widened = SEARCH | {"where": "", "max_days_old": 90}
+    widened = NO_RADIUS | {"where": "", "max_days_old": 90}
     widened |= {"location0": "India", "location1": "Karnataka"}
     for number, params in ((2, older), (3, widened)):
         advert = {
@@ -214,7 +217,8 @@ def test_each_retry_pulls_its_own_lever(monkeypatch):
     assert notes["replay_misses"] == []
     assert notes["postings_analysed"] == 3  # earlier rounds are kept
     assert notes["headline_count"] == 7  # still the first round's figure
-    assert [p["search_area"] for p in result["postings"]] == ["bangalore", "bangalore", "Karnataka"]
+    near = "within 30 km of bangalore"
+    assert [p["search_area"] for p in result["postings"]] == [near, near, "Karnataka"]
 
 
 @pytest.mark.parametrize(
@@ -309,11 +313,31 @@ def test_batch_falls_back_to_keywords_when_every_model_fails(monkeypatch):
     ],
 )
 def test_replay_does_not_depend_on_how_the_planner_spells_the_place(monkeypatch, planned, saved):
-    recorder.save("adzuna", SEARCH | {"where": saved}, {"count": 7, "results": [ITEM]}, [])
+    search = SEARCH if saved else NO_RADIUS
+    recorder.save("adzuna", search | {"where": saved}, {"count": 7, "results": [ITEM]}, [])
     use_script(monkeypatch, [assessment(clear=True)], [turn(1, "data analyst")], where=planned)
     notes = build_graph().invoke({"request": "Data Analyst"}, CONFIG)["brief"]["run_notes"]
     assert notes["replay_misses"] == []
     assert notes["headline_count"] == 7
+
+
+def test_the_program_sets_the_radius_whatever_the_model_asks(monkeypatch):
+    call = search_call(1)
+    call["args"]["distance"] = 500
+    turns = [AIMessage(content="", tool_calls=[call])]
+    use_script(monkeypatch, [assessment(clear=True)], turns)
+    result = build_graph().invoke({"request": "Data Analyst, Bangalore"}, CONFIG)
+    notes = result["brief"]["run_notes"]
+    assert "distance=30" in notes["searches"][0]  # so the saved search matched
+    assert notes["total_counts"][0]["area"] == "within 30 km of bangalore"
+
+
+def test_a_reply_says_when_the_title_has_another_page(monkeypatch):
+    save_thirty_adverts()  # 900 matches
+    use_script(monkeypatch, [assessment(clear=True)], [turn(1, "data analyst")])
+    result = build_graph().invoke({"request": "Data Analyst, Bangalore"}, CONFIG)
+    first_reply = next(m.content for m in result["messages"] if m.type == "tool")
+    assert first_reply.endswith("Page 2 of this title has more results.")
 
 
 def test_live_mode_keeps_the_planners_spelling(monkeypatch):

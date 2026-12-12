@@ -51,8 +51,8 @@ You may make at most {cap} searches in this round. Stop when the relevant count 
 each tool reply tells you how far you are.
 The place and the age of postings come from the plan and are set for you: you choose the title,
 the page and the filters.
-Order: page 1 of the first title variant, then page 1 of the other variants, then deeper pages.
-Ask for a deeper page only if the match count shows there are more results. Never repeat a search.
+Order: page 1 of the first title variant; then its next pages, for as long as a reply says it has
+more results; only then page 1 of the other variants. Never repeat a search.
 Make the first search with only title, place and age. Later you may use what_exclude to drop
 obvious noise, or category if a title is ambiguous. Categories: {categories}.
 When you have enough, reply with one short sentence and no tool call."""
@@ -95,6 +95,7 @@ def plan_search(state: ScoutState) -> dict:
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
     plan.country = plan.country.lower()  # the model sometimes answers "IN"
     plan.where = settle_place(plan.where, plan.country)
+    plan.radius_km = relevance.CITY_RADIUS_KM if plan.where else 0  # kept when broadening
     logger.info("   plan=%s", plan.model_dump())
     return {"search_plan": plan.model_dump(), "models_used": calls, "fallbacks": notes}
 
@@ -163,6 +164,8 @@ def route_after_agent(state: ScoutState) -> str:
 
 
 def _area(params: dict) -> str:
+    if params.get("distance"):
+        return f"within {params['distance']} km of {params['where']}"
     return params.get("location1") or params["where"] or params["country"].upper()
 
 
@@ -183,9 +186,11 @@ def _place_args(plan: dict) -> dict:
         "max_days_old": plan["max_days_old"],
         "location0": "",
         "location1": "",
+        "distance": plan["radius_km"] if plan["where"] else 0,
     }
     if plan["state"]:
-        args |= {"where": "", "location0": relevance.COUNTRY_NAMES[plan["country"]]}
+        args |= {"where": "", "distance": 0}
+        args["location0"] = relevance.COUNTRY_NAMES[plan["country"]]
         args["location1"] = plan["state"]
     return args
 
@@ -267,6 +272,9 @@ def tools(state: ScoutState) -> dict:
         unique = relevance.dedupe(state.get("raw_postings", []) + postings)
         relevant = len(relevance.split_relevant(unique, wanted)[0])
         reply.content += f" Relevant so far: {relevant} of target {target}."
+        page = params["page"]
+        if (result["total"] or 0) > page * RESULTS_PER_PAGE:
+            reply.content += f" Page {page + 1} of this title has more results."
         if result["total"] is not None:
             totals.append(
                 {

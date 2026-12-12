@@ -405,3 +405,15 @@
 - **Options:** keep the model's tags and document the instability; change the threshold; read seniority from the title in Python.
 - **Chosen:** the outlook scores only what the title says (senior, sr, lead; junior, jr), so the same postings always get the same label. The model still extracts seniority, which is reported beside pay as the level mix and is not scored.
 - **Trade-off:** a level stated only in the description is ignored, and few titles state one (16 of 50 here), so the senior signal will rarely score. It narrows "the LLM extracts seniority" to reporting.
+
+## City searches cover 30 km
+- **Context:** `where` alone searches only 5 km (Adzuna's default), so "Bangalore" meant its centre: 65 titled Data Analyst postings in 30 days.
+- **Options:** keep 5 km and say so; `distance`; the `location0`/`location1`/`location2` hierarchy.
+- **Chosen:** every search with a city sends `distance=30`, set by Python like the age window, and the brief and run notes say "within 30 km of" the city. `distance` is documented and needs no spelling of Adzuna's areas. State and country searches send none.
+- **Trade-off:** a circle is not the city boundary. A state named in the request is also searched as a 30 km circle around its centre, as it was with 5 km.
+
+## Deeper pages of the main title come before other titles
+- **Context:** in the first recording the second call went to a title variant that returned one posting, leaving 15 main-title postings unfetched.
+- **Options:** keep variants second; fetch the pages in Python; tell the model.
+- **Chosen:** the search instructions put the main title's next pages first, and a tool reply says when there is one. The model still chooses each search.
+- **Trade-off:** variants are searched less, and only the instruction holds the order.

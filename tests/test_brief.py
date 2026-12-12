@@ -47,6 +47,7 @@ def state(postings: list[dict], **fields) -> dict:
             "title_variants": ["data analyst"],
             "where": "bangalore",
             "state": "",
+            "radius_km": 30,
             "country": "in",
             "max_days_old": 30,
         },
@@ -136,10 +137,35 @@ def test_seniority_is_read_from_the_title(title, level):
     assert relevance.title_seniority(title) == level
 
 
+@pytest.mark.parametrize("outside", [0, 2, 30])  # which decides the label each insight gets
+def test_a_city_brief_says_how_far_the_search_reached(monkeypatch, outside):
+    monkeypatch.setattr(llm, "structured", lambda schema: Writer("Fine."))
+    postings = [posting(n, salary=600_000 if n < 7 else None) for n in range(35)]
+    postings += [posting(n, city="Mysore") for n in range(35, 35 + outside)]
+    data = state(postings)
+    data["metrics"] = insights.build(data)
+    brief = write_brief(data)["brief"]
+    text = to_markdown(brief, postings, "Data Analyst")
+
+    assert brief["run_notes"]["search_area"] == "within 30 km of Bangalore"
+    assert "Search area: within 30 km of Bangalore" in text
+    assert "'data analyst' within 30 km of Bangalore" in brief["insights"][0]["text"]
+    assert "in within" not in text
+
+
+def test_a_country_brief_has_no_radius():
+    data = state([posting(n) for n in range(10)])
+    data["hiring_request"]["location"] = ""
+    data["search_plan"] |= {"where": "", "radius_km": 0}
+    result = insights.build(data)
+    assert result["place"] == "India"
+    assert not any("km of" in insight["text"] for insight in result["insights"])
+
+
 def test_nearby_postings_do_not_count_as_widening():
     postings = [posting(n) for n in range(32)] + [posting(32, city="Mysore")]
     demand = by_dimension(insights.build(state(postings)))["demand"]
-    assert (demand["area"], demand["confidence"]) == ("Bangalore", "High")
+    assert (demand["area"], demand["confidence"]) == ("within 30 km of Bangalore", "High")
 
 
 def test_no_postings_gives_a_brief_that_says_so(monkeypatch):

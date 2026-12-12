@@ -59,6 +59,7 @@ class SearchPlan(BaseModel):
     max_days_old: Literal[30, 60, 90] = 30
     target_n: int = Field(default=100, description="Set by the program; leave unchanged")
     state: str = Field(default="", description="Set by the program; leave empty")
+    radius_km: int = Field(default=0, description="Set by the program; leave unchanged")
 
 
 class PostingExtraction(BaseModel):
@@ -150,6 +151,7 @@ class RunNotes(BaseModel):
     questions_asked: list[str]
     answers_given: list[str]
     assumptions: list[str]
+    search_area: str  # what the first search covered, e.g. "within 30 km of Bangalore"
     postings_analysed: int
     target_n: int
     headline_count: int | None  # matches for the main title in the place asked for

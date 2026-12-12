@@ -118,7 +118,8 @@ def test_niche_role_widens_to_the_state_even_without_a_model_to_name_it(monkeypa
     one = {"count": 1, "results": [kochi_advert(1, "Kochi")]}
     recorder.save("adzuna", search, one, [])
     recorder.save("adzuna", search | {"max_days_old": 90}, one, [])
-    kerala = search | {"where": "", "max_days_old": 90, "location0": "India"}
+    kerala = {key: value for key, value in search.items() if key != "distance"}
+    kerala |= {"where": "", "max_days_old": 90, "location0": "India"}
     wider = [kochi_advert(n, "Thiruvananthapuram") for n in (2, 3)]
     recorder.save("adzuna", kerala | {"location1": "Kerala"}, {"count": 2, "results": wider}, [])
 

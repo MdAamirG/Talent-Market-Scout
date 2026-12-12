@@ -57,6 +57,7 @@ With no relevant postings, route straight to `compute_metrics`: an empty `Send` 
 `search_jobs(title, where, country, page, max_days_old, what_exclude, category, location0, location1)`
 
 - Sends `title_only`, `results_per_page=50` and `max_days_old`.
+- A city search (`where` set) also sends `distance=30` (km), set by Python. Adzuna's default is 5.
 - `location0` and `location1` are used only for a widened state (`location0=India`, `location1=Kerala`)
   and replace `where`.
 - `what_exclude` and `category` are optional. Python removes both from the first search of a run.
@@ -69,7 +70,8 @@ With no relevant postings, route straight to `compute_metrics`: an empty `Send` 
 - A round makes at most 4 searches, or `ceil(target_n / 50) + 1` when `target_n` is above 200.
 - `--max-searches` lowers the per-round cap. `--max-calls` caps live HTTP requests for the whole run,
   retries included. Both exist for the recordings.
-- Order: page 1 of the main title, then other variants, then deeper pages.
+- Order: page 1 of the main title, then its deeper pages while it has more results, then other
+  variants. A tool reply says when there is a next page.
 - After each search the `tools` node appends "Relevant so far: N of target T" to the tool message.
 - Once the target is reached, remaining calls in that turn are skipped and the round ends.
 - Each posting is tagged with `fetch_round` and `search_area`.

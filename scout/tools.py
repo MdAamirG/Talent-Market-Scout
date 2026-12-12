@@ -44,6 +44,7 @@ SHOWN = (
     "where",
     "location0",
     "location1",
+    "distance",
     "country",
     "page",
     "max_days_old",
@@ -166,6 +167,7 @@ def search_params(
     category: str = "",
     location0: str = "",
     location1: str = "",
+    distance: int = 0,
 ) -> dict:
     """The exact request these arguments make. It names the fixture and spots repeated searches."""
     params = {
@@ -181,6 +183,7 @@ def search_params(
         "category": category if category in CATEGORIES else "",
         "location0": location0,
         "location1": location1,
+        "distance": distance if params["where"] else 0,  # a radius needs a place to centre on
     }
     # Unused options stay out, so they never change which saved response matches.
     return params | {key: value for key, value in optional.items() if value}
@@ -197,6 +200,7 @@ def search_jobs(
     category: str = "",
     location0: str = "",
     location1: str = "",
+    distance: int = 0,
 ) -> tuple[str, dict]:
     """Search current job postings by job title.
 
@@ -210,6 +214,7 @@ def search_jobs(
         category: category tag to narrow an ambiguous title, e.g. "it-jobs"
         location0: country name, only when searching a whole state, e.g. "India"
         location1: state name, only when searching a whole state, e.g. "Kerala"
+        distance: kilometres around where; set by the program
     """
     # The model reads the text; the artifact carries the postings into state without
     # spending tokens on 50 descriptions.
@@ -223,6 +228,7 @@ def search_jobs(
         category,
         location0,
         location1,
+        distance,
     )
     artifact = {
         "search": describe(params),

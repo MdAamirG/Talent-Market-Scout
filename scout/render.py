@@ -2,6 +2,8 @@
 
 from collections import Counter
 
+from scout.relevance import in_area
+
 LINKS_SHOWN = 5  # the JSON keeps every evidence ID
 
 
@@ -40,6 +42,7 @@ def _run_notes(notes: dict) -> list[str]:
     ]
     rules = ", ".join(f"{rule} × {n}" for rule, n in notes["pay_rules"].items())
     lines = [
+        f"Search area: {notes['search_area']}",
         f"Relevant postings analysed: {notes['postings_analysed']} (target {notes['target_n']})",
         f"In the requested place: {notes['postings_in_place']}; outside it: "
         f"{notes['postings_outside_place']} (location unclear: {notes['location_unclear']})",
@@ -58,7 +61,7 @@ def _run_notes(notes: dict) -> list[str]:
     if notes["postings_without_extraction"]:
         lines.append(f"No extraction for {notes['postings_without_extraction']} postings")
     lines += [
-        f"Total for '{c['title']}' in {c['area']}, {c['max_days_old']} days"
+        f"Total for '{c['title']}' {in_area(c['area'])}, {c['max_days_old']} days"
         f"{', filtered' if c['filtered'] else ''}: {c['count']:,}"
         for c in notes["total_counts"]
     ]

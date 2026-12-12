@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Callable
 
 from scout import metrics, relevance
+from scout.relevance import in_area
 from scout.schemas import Insight, Recommendations, SalaryBand
 
 NOT_ENOUGH_PAY = "not enough disclosed pay to recommend a band"
@@ -37,12 +38,15 @@ def _insight(dimension: str, text: str, area: str, level: str, ids: list[str]) -
 
 
 class Areas:
-    """The postings in the requested place, and all of them, with a name for each."""
+    """The postings tagged with the requested place, and all of them, with a label for each."""
 
     def __init__(self, postings: list[dict], requested: str, plan: dict):
         country = plan["country"].lower()
         country_name = relevance.COUNTRY_NAMES.get(country, country.upper())
-        self.place = requested or country_name
+        self.name = requested or country_name
+        # What the first search covered: a radius around a city, or the place as named.
+        radius = plan["radius_km"] if requested else 0
+        self.searched = f"within {radius} km of {requested}" if radius else self.name
         self.everyone = postings
         self.city = [p for p in postings if relevance.location_class(p, requested) == "city"]
         self.unclear = sum(
@@ -50,34 +54,37 @@ class Areas:
         )
         # True once broadening has moved the search beyond the place asked for.
         self.widened = bool(plan["state"]) or bool(requested and not plan["where"])
+        all_tagged = len(self.city) == len(postings)
+        self.city_label = self.searched if all_tagged and not self.widened else self.name
         if plan["state"]:
             self.wider = plan["state"]
         else:
-            self.wider = f"{self.place} and nearby" if plan["where"] else country_name
+            self.wider = self.searched if plan["where"] else country_name
 
     def pick(self, count: Callable[[list[dict]], int]) -> tuple[str, list[dict], int]:
         """(area name, postings to compute over, confidence levels to drop)."""
         enough_here = metrics.area_scope(count(self.city), count(self.everyone)) == "city"
         if enough_here or len(self.city) == len(self.everyone):
-            return self.place, self.city, 0
+            return self.city_label, self.city, 0
         return self.wider, self.everyone, 1
 
 
 def demand(areas: Areas, headline: int | None, counts: list[dict], title: str, drops: int) -> dict:
     postings = areas.everyone
     if headline is None:
-        text = f"Adzuna's total for '{title}' in {areas.place} was not retrieved."
+        text = f"Adzuna's total for '{title}' {in_area(areas.searched)} was not retrieved."
     else:
         text = (
-            f"Adzuna counts {headline:,} postings for the title '{title}' in {areas.place} "
+            f"Adzuna counts {headline:,} postings for the title '{title}' "
+            f"{in_area(areas.searched)} "
             "from the last 30 days."
         )
     text += f" This brief analysed {len(postings)} relevant postings"
     if len(areas.city) != len(postings):
-        text += f", {len(areas.city)} of them in {areas.place} itself"
+        text += f", {len(areas.city)} of them in {areas.name} itself"
     text += "."
     # The count is for the place asked for, but the evidence is every posting analysed.
-    area = areas.place
+    area = areas.searched
     if areas.widened and len(areas.city) != len(postings):
         area, drops = areas.wider, drops + 1
     # Only first-round counts are comparable: same place, 30 days, nothing filtered.
@@ -108,20 +115,20 @@ def pay(
     if summary["median"] is not None:
         low, mid, high = (money(summary[k], country) for k in ("p25", "median", "p75"))
         text = (
-            f"Disclosed pay in {area}: median {mid} a year, middle half {low} to {high}, "
+            f"Disclosed pay {in_area(area)}: median {mid} a year, middle half {low} to {high}, "
             f"from {len(ids)} of {len(base)} postings."
         )
         band.text = f"{low} to {high} a year"
     elif ids:
         amounts = ", ".join(money(value, country) for _, value in summary["figures"])
         text = (
-            f"Only {len(ids)} of {len(base)} postings in {area} disclose pay ({amounts}), "
+            f"Only {len(ids)} of {len(base)} postings {in_area(area)} disclose pay ({amounts}), "
             "which is not enough for a band."
         )
         listed = "; ".join(f"{money(v, country)} (posting {i})" for i, v in summary["figures"])
         band.text = f"{NOT_ENOUGH_PAY}: {listed}"
     else:
-        text = f"No posting in {area} disclosed pay."
+        text = f"No posting {in_area(area)} disclosed pay."
         band.text = f"{NOT_ENOUGH_PAY}: no posting disclosed pay"
 
     if ids:
@@ -129,7 +136,7 @@ def pay(
         text += " Levels among them: " + ", ".join(f"{n} {k}" for k, n in sorted(mix.items())) + "."
     if wider:
         local = [money(figures[p["id"]], country) for p in areas.city if p["id"] in figures]
-        text += f" In {areas.place} itself: {', '.join(local) or 'no disclosed pay'}."
+        text += f" In {areas.name} itself: {', '.join(local) or 'no disclosed pay'}."
     level = metrics.confidence(len(ids), drops + wider)
     return _insight("pay", text, area, level, ids), band, summary["outliers_removed"]
 
@@ -147,11 +154,11 @@ def skills(
             f"{name} (named in at least {len(who)} of {len(base)})" for name, who in top
         )
         text = (
-            f"Skills named most in {area}: {listed}. "
+            f"Skills named most {in_area(area)}: {listed}. "
             "Adzuna cuts descriptions short, so real shares are likely higher."
         )
     else:
-        text = f"No skill was named in two or more postings in {area}."
+        text = f"No skill was named in two or more postings {in_area(area)}."
     # One level down for truncated snippets; keyword matching is never better than Low.
     level = "Low" if by_keyword & set(ids) else metrics.confidence(len(ids), drops + wider + 1)
     return _insight("skills", text, area, level, ids), [name for name, _ in top]
@@ -165,11 +172,11 @@ def employers(areas: Areas, drops: int) -> tuple[dict, float | None]:
     if top:
         listed = ", ".join(f"{name} ({len(ids)})" for name, ids in top)
         text = (
-            f"Largest advertisers in {area}: {listed}. Together they hold "
+            f"Largest advertisers {in_area(area)}: {listed}. Together they hold "
             f"{percent(held, len(base))}% of {len(base)} postings."
         )
     else:
-        text = f"No posting in {area} named an employer."
+        text = f"No posting {in_area(area)} named an employer."
     level = metrics.confidence(len(base), drops + wider)
     share = held / len(base) if top else None
     return _insight("employers", text, area, level, [p["id"] for p in base]), share
@@ -180,8 +187,8 @@ def recency(areas: Areas, captured_at: str, long_window: bool, drops: int) -> tu
     area, base, wider = areas.pick(len)
     week = len(metrics.recent_ids(base, captured_at, 7))
     text = (
-        f"{percent(week, len(base))}% of {len(base)} postings in {area} are dated within 7 days "
-        f"of {captured_at[:10]}, when the data was captured."
+        f"{percent(week, len(base))}% of {len(base)} postings {in_area(area)} are dated "
+        f"within 7 days of {captured_at[:10]}, when the data was captured."
     )
     if long_window:
         month = len(metrics.recent_ids(base, captured_at, 30))
@@ -250,7 +257,7 @@ def build(state: dict) -> dict:
 
     insights: list[dict] = []
     band = SalaryBand(
-        area=areas.place, p25=None, p75=None, text=f"{NOT_ENOUGH_PAY}: no postings retrieved"
+        area=areas.searched, p25=None, p75=None, text=f"{NOT_ENOUGH_PAY}: no postings retrieved"
     )
     top_skills: list[str] = []
     recent, top5, outliers = 0.0, None, 0
@@ -276,11 +283,12 @@ def build(state: dict) -> dict:
     )
     thin = len(figures) < metrics.MEDIUM_FROM
     return {
-        "place": areas.place,
+        "place": areas.searched,
         "insights": insights,
         "recommendations": recommendations.model_dump(),
         "outlook": _outlook(areas, headline, recent, top5, drops),
         "notes": {
+            "search_area": areas.searched,
             "postings_in_place": len(areas.city),
             "postings_outside_place": len(postings) - len(areas.city),
             "location_unclear": areas.unclear,
