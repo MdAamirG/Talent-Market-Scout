@@ -406,11 +406,12 @@
 - **Chosen:** the outlook scores only what the title says (senior, sr, lead; junior, jr), so the same postings always get the same label. The model still extracts seniority, which is reported beside pay as the level mix and is not scored.
 - **Trade-off:** a level stated only in the description is ignored, and few titles state one (16 of 50 here), so the senior signal will rarely score. It narrows "the LLM extracts seniority" to reporting.
 
-## City searches cover 30 km
-- **Context:** `where` alone searches only 5 km (Adzuna's default), so "Bangalore" meant its centre: 65 titled Data Analyst postings in 30 days.
-- **Options:** keep 5 km and say so; `distance`; the `location0`/`location1`/`location2` hierarchy.
+## City searches state a 30 km radius
+- **Context:** Adzuna documents a default `distance` of 5 km, and 65 titled Data Analyst postings in 30 days looked low for Bangalore, so the search was suspected of covering only its centre.
+- **Options:** keep the default; `distance`; the `location0`/`location1`/`location2` hierarchy.
 - **Chosen:** every search with a city sends `distance=30`, set by Python like the age window, and the brief and run notes say "within 30 km of" the city. `distance` is documented and needs no spelling of Adzuna's areas. State and country searches send none.
-- **Trade-off:** a circle is not the city boundary. A state named in the request is also searched as a 30 km circle around its centre, as it was with 5 km.
+- **Result:** the radius was not the cause. At 30 km Adzuna reports the same 65 and the same first page, and some postings returned both times lie beyond 5 km. For Bangalore it appears to match its own area tag. The parameter is kept so the request says what it covers, and in case a smaller city behaves differently.
+- **Trade-off:** "within 30 km" describes what was asked for, not a boundary Adzuna has been seen to apply. A state named in the request is also searched as a circle around its centre.
 
 ## Deeper pages of the main title come before other titles
 - **Context:** in the first recording the second call went to a title variant that returned one posting, leaving 15 main-title postings unfetched.

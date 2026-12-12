@@ -1,0 +1,459 @@
+{
+ "source": "adzuna",
+ "captured_at": "2026-12-12T19:29:51+00:00",
+ "params": {
+  "country": "in",
+  "distance": 30,
+  "max_days_old": 30,
+  "page": 2,
+  "results_per_page": 50,
+  "title_only": "data analyst",
+  "where": "bangalore"
+ },
+ "response": {
+  "results": [
+   {
+    "title": "Analyst - Data Engineer",
+    "contract_time": "full_time",
+    "company": {
+     "__CLASS__": "Adzuna::API::Response::Company",
+     "display_name": "AstraZeneca"
+    },
+    "id": "5978647204",
+    "location": {
+     "display_name": "Bangalore, Karnataka",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "salary_is_predicted": "0",
+    "created": "2026-11-25T22:34:38Z",
+    "latitude": 12.95703,
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "longitude": 77.59837,
+    "description": "Job Title: Analyst - Data Engineer Grade : C3 Shift: 2 pm to 11 pm IST Role: Individual contributor role. Location: Manyata Tech Park, Bangalore. Introduction to role: Are you ready to dive into the world of commercial analytics and make a real impact? Data Engineer or MLOps & AI Engineer is an incredible opportunity within the Data Science & Advanced Analytics team to support the transformation of AI/ML for Alexion’s Rare Disease Unit by crafting, developing, and fielding data science solution…",
+    "redirect_url": "https://www.adzuna.in/details/5978647204?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "IT Jobs",
+     "tag": "it-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    }
+   },
+   {
+    "redirect_url": "https://www.adzuna.in/details/5994272064?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "PR, Advertising & Marketing Jobs",
+     "tag": "pr-advertising-marketing-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "created": "2026-12-08T12:45:59Z",
+    "latitude": 12.95703,
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "longitude": 77.59837,
+    "description": "ANALYST DATA & INSIGHTS Posting Start Date: 12/7/26 At TE, you will unleash your potential working with people from diverse backgrounds and industries to create a safer, sustainable and more connected world. Job Description: Job Overview We are seeking a strategic thinker, analytical storyteller, and trusted advisor to join our Industrial BU. This role is ideal for an analytics professional who combines technical expertise with strong business acumen and can transform complex data into actionab…",
+    "salary_is_predicted": "0",
+    "title": "ANALYST DATA & INSIGHTS",
+    "location": {
+     "__CLASS__": "Adzuna::API::Response::Location",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka"
+    },
+    "id": "5994272064",
+    "company": {
+     "__CLASS__": "Adzuna::API::Response::Company",
+     "display_name": "TE Connectivity"
+    }
+   },
+   {
+    "location": {
+     "__CLASS__": "Adzuna::API::Response::Location",
+     "display_name": "Richmond Town, Bangalore",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore",
+      "Richmond Town"
+     ]
+    },
+    "id": "5996267978",
+    "company": {
+     "__CLASS__": "Adzuna::API::Response::Company",
+     "display_name": "BlackRock"
+    },
+    "contract_time": "full_time",
+    "title": "Analyst, Data Management",
+    "salary_is_predicted": "0",
+    "description": "About this role About Preqin (A BlackRock Company) Preqin, part of BlackRock, is a global leader in alternative assets data and intelligence. Preqin is at the forefront of delivering high-quality data, research, and technology solutions that power better investment decisions. The Company Intelligence (CI) team is central to this mission — transforming fragmented market signals into structured, decision-ready intelligence across companies, deals, and ownership networks. About the role We are hir…",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "longitude": 77.60024,
+    "latitude": 12.9706,
+    "created": "2026-12-09T22:27:53Z",
+    "category": {
+     "__CLASS__": "Adzuna::API::Response::Category",
+     "tag": "it-jobs",
+     "label": "IT Jobs"
+    },
+    "redirect_url": "https://www.adzuna.in/details/5996267978?utm_medium=api&utm_source=REDACTED"
+   },
+   {
+    "salary_is_predicted": "0",
+    "title": "Analyst, Data Management",
+    "id": "5999171090",
+    "company": {
+     "__CLASS__": "Adzuna::API::Response::Company",
+     "display_name": "BlackRock"
+    },
+    "location": {
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka",
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "redirect_url": "https://www.adzuna.in/details/5999171090?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "IT Jobs",
+     "tag": "it-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "created": "2026-12-11T12:44:27Z",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "description": "About this role About Preqin (A BlackRock Company) Preqin, part of BlackRock, is a global leader in alternative assets data and intelligence. Preqin is at the forefront of delivering high-quality data, research, and technology solutions that power better investment decisions. The Company Intelligence (CI) team is central to this mission - transforming fragmented market signals into structured, decision-ready intelligence across companies, deals, and ownership networks. About the role We are hir…"
+   },
+   {
+    "created": "2026-11-30T18:17:22Z",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "description": "Company Qualcomm India Private Limited Job Area Human Resources Group, Human Resources Group > HR Management Systems General Summary Data Management Analyst Job Summary The Data management Administrator is responsible for the creation, maintenance, governance, and lifecycle management of workforce within Workday. This role serves as the primary administrator for all kinds of employee data management in Workday including position management processes and acts as the operational liaison between b…",
+    "redirect_url": "https://www.adzuna.in/details/5983333916?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "HR & Recruitment Jobs",
+     "tag": "hr-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "contract_time": "full_time",
+    "title": "Data Management Analyst (EMEA Time Zone)",
+    "company": {
+     "display_name": "Qualcomm",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "id": "5983333916",
+    "location": {
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka",
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "salary_is_predicted": "0"
+   },
+   {
+    "title": "Senior Analyst, Data Automation",
+    "location": {
+     "display_name": "Bangalore, Karnataka",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "company": {
+     "__CLASS__": "Adzuna::API::Response::Company",
+     "display_name": "J&J Family of Companies"
+    },
+    "id": "5989225267",
+    "salary_is_predicted": "0",
+    "latitude": 12.95703,
+    "created": "2026-12-04T12:44:36Z",
+    "description": "At Johnson & Johnson, we believe health is everything. Our strength in healthcare innovation empowers us to build a world where complex diseases are prevented, treated, and cured, where treatments are smarter and less invasive, and solutions are personal. Through our expertise in Innovative Medicine and MedTech, we are uniquely positioned to innovate across the full spectrum of healthcare solutions today to deliver the breakthroughs of tomorrow, and profoundly impact health for humanity. Learn …",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "longitude": 77.59837,
+    "redirect_url": "https://www.adzuna.in/details/5989225267?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "tag": "it-jobs",
+     "label": "IT Jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    }
+   },
+   {
+    "salary_is_predicted": "0",
+    "title": "Senior Analyst, Data Automation",
+    "contract_time": "full_time",
+    "company": {
+     "display_name": "Johnson & Johnson",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "id": "5989815714",
+    "location": {
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka",
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "redirect_url": "https://www.adzuna.in/details/5989815714?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "tag": "it-jobs",
+     "label": "IT Jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "created": "2026-12-04T22:34:19Z",
+    "latitude": 12.95703,
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "longitude": 77.59837,
+    "description": "At Johnson & Johnson, we believe health is everything. Our strength in healthcare innovation empowers us to build a world where complex diseases are prevented, treated, and cured, where treatments are smarter and less invasive, and solutions are personal. Through our expertise in Innovative Medicine and MedTech, we are uniquely positioned to innovate across the full spectrum of healthcare solutions today to deliver the breakthroughs of tomorrow, and profoundly impact health for humanity. Learn …"
+   },
+   {
+    "salary_is_predicted": "0",
+    "contract_time": "full_time",
+    "title": "Senior Analyst, Data Automation",
+    "company": {
+     "display_name": "Johnson and Johnson",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "id": "5990446853",
+    "location": {
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka",
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "redirect_url": "https://www.adzuna.in/details/5990446853?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "IT Jobs",
+     "tag": "it-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "latitude": 12.95703,
+    "created": "2026-12-05T09:41:56Z",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "contract_type": "permanent",
+    "longitude": 77.59837,
+    "description": "At Johnson & Johnson,we believe health is everything. Our strength in healthcare innovation empowers us to build aworld where complex diseases are prevented, treated, and cured,where treatments are smarter and less invasive, andsolutions are personal.Through our expertise in Innovative Medicine and MedTech, we are uniquely positioned to innovate across the full spectrum of healthcare solutions today to deliver the breakthroughs of tomorrow, and profoundly impact health for humanity.Learn more a…"
+   },
+   {
+    "created": "2026-12-10T22:22:50Z",
+    "description": "Why This Role Matters This role will contribute to building and maintaining high-quality geospatial data that supports Azira’s Places and Geospatial Data products. The work involves processing large-scale geospatial datasets, building reliable data pipelines, and ensuring the accuracy and usability of location-based data for production use. The role will also contribute to improving how geospatial data is extracted, processed, and analyzed using GIS tools, Python, PySpark, SQL, and AWS. What yo…",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "redirect_url": "https://www.adzuna.in/details/5998119869?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "IT Jobs",
+     "tag": "it-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "title": "GIS Analyst - Data Solutions",
+    "contract_time": "full_time",
+    "location": {
+     "display_name": "Bangalore, Karnataka",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "id": "5998119869",
+    "company": {
+     "display_name": "Azira",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "salary_is_predicted": "0"
+   },
+   {
+    "longitude": 77.59837,
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "description": "Lead Data Management analyst Experience on enterprise data warehousing Understands the ecosystem, controls to apply US Banking experience mandatory Data Profiling, Validation, Mapping and can speak to internal stakeholders SQL skills to profile data, performing trend analysis, providing inputs to business based on data Primary Skills Data Profiling, Lineage, source to target mapping, validation SQL US Regulatory reporting EDW Banking domain Specialization Lead Data Management Analyst Job requir…",
+    "created": "2026-11-26T22:25:06Z",
+    "latitude": 12.95703,
+    "category": {
+     "tag": "it-jobs",
+     "label": "IT Jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "redirect_url": "https://www.adzuna.in/details/5979867013?utm_medium=api&utm_source=REDACTED",
+    "location": {
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka",
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "company": {
+     "display_name": "Brillio",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "id": "5979867013",
+    "title": "Lead Data Management Analyst(UR Regulatory Reporting) - R01571480",
+    "salary_is_predicted": "0"
+   },
+   {
+    "redirect_url": "https://www.adzuna.in/details/5989807319?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "IT Jobs",
+     "tag": "it-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "latitude": 12.95703,
+    "created": "2026-12-04T22:24:50Z",
+    "description": "Why Join Resmed At Resmed, your work helps enable better customer experiences, smarter decision-making, and more effective digital and marketing capabilities across a global organisation. You’ll collaborate with teams spanning Marketing, Data, Product, Analytics, and Technology while contributing to enterprise-scale initiatives that drive innovation, operational excellence, and business performance. If you enjoy solving complex problems, working with data, and helping organisations maximise the…",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "longitude": 77.59837,
+    "salary_is_predicted": "0",
+    "contract_time": "full_time",
+    "title": "Technical Business Analyst – Data & Digital",
+    "company": {
+     "__CLASS__": "Adzuna::API::Response::Company",
+     "display_name": "Resmed"
+    },
+    "id": "5989807319",
+    "location": {
+     "__CLASS__": "Adzuna::API::Response::Location",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka"
+    }
+   },
+   {
+    "created": "2026-11-13T22:16:30Z",
+    "description": "TITLE: Analyst, Data Governance and Reporting DEPARTMENT: Finance and Operations In 2025, Blackstone established Brio Real Estate (“Brio”) as a portfolio company focused on real estate credit. Brio is a specialized global commercial real estate asset services platform that manages and supports Blackstone’s Real Estate Debt Strategies business (“BREDS”) across the globe. Today, BREDS has more than $77 billion in investor capital across high yield / opportunistic real estate credit funds, a publi…",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "redirect_url": "https://www.adzuna.in/details/5964769841?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "tag": "accounting-finance-jobs",
+     "label": "Accounting & Finance Jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "contract_time": "full_time",
+    "title": "Analyst, Data Governance & Reporting, Brio India",
+    "id": "5964769841",
+    "company": {
+     "display_name": "Revantage",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "location": {
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ],
+     "display_name": "Bangalore, Karnataka",
+     "__CLASS__": "Adzuna::API::Response::Location"
+    },
+    "salary_is_predicted": "0"
+   },
+   {
+    "salary_is_predicted": "0",
+    "location": {
+     "__CLASS__": "Adzuna::API::Response::Location",
+     "display_name": "Bangalore, Karnataka",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ]
+    },
+    "id": "5978634946",
+    "company": {
+     "display_name": "JPMorganChase",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "contract_time": "full_time",
+    "title": "Data Management Financial Controller-Analyst",
+    "category": {
+     "__CLASS__": "Adzuna::API::Response::Category",
+     "label": "Accounting & Finance Jobs",
+     "tag": "accounting-finance-jobs"
+    },
+    "redirect_url": "https://www.adzuna.in/details/5978634946?utm_medium=api&utm_source=REDACTED",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "description": "Description You are a strategic thinker passionate about driving solutions in data management, and you have found the right team. Regulatory reporting depends on trusted data, and this team scans, identifies, and remediates data quality issues across trading and banking book transactions and positions that support submissions to regulators and central banks worldwide. You will take pride in daily sign-off of complete and accurate data, balancing tactical adjustments with root-cause remediation …",
+    "created": "2026-11-25T22:20:21Z"
+   },
+   {
+    "contract_time": "full_time",
+    "title": "Analyst Planview Platform Data & Reporting",
+    "company": {
+     "display_name": "Magna International",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "id": "5966103129",
+    "location": {
+     "__CLASS__": "Adzuna::API::Response::Location",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore",
+      "Rameshnagar"
+     ],
+     "display_name": "Rameshnagar, Bangalore"
+    },
+    "salary_is_predicted": "0",
+    "created": "2026-11-14T22:31:45Z",
+    "latitude": 12.92025,
+    "description": "Job descriptions may display in multiple languages based on your language selection. What we offer: At Magna, you can expect an engaging and dynamic environment where you can help to develop industry-leading automotive technologies. We invest in our employees, providing them with the support and resources they need to succeed. As a member of our global team, you can expect exciting, varied responsibilities as well as a wide range of development prospects. Because we believe that your career pat…",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "contract_type": "permanent",
+    "longitude": 77.6778,
+    "redirect_url": "https://www.adzuna.in/details/5966103129?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "__CLASS__": "Adzuna::API::Response::Category",
+     "tag": "it-jobs",
+     "label": "IT Jobs"
+    }
+   },
+   {
+    "category": {
+     "label": "IT Jobs",
+     "tag": "it-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "redirect_url": "https://www.adzuna.in/details/5992075787?utm_medium=api&utm_source=REDACTED",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "contract_type": "permanent",
+    "description": "We see a future where everyone can live and move without limitations. That's why we are developing technologies, systems and concepts that make vehicles safer and cleaner, while serving our communities, the planet and, above all, people. In the right environment, your ideas can turn into industry-changing automotive technologies and improve the lives of people around the world. Let's create the future of mobility, together. Job descriptions may display in multiple languages based on your langua…",
+    "created": "2026-12-06T12:28:43Z",
+    "salary_is_predicted": "0",
+    "location": {
+     "__CLASS__": "Adzuna::API::Response::Location",
+     "display_name": "Bangalore, Karnataka",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ]
+    },
+    "id": "5992075787",
+    "company": {
+     "display_name": "Magna International, Inc",
+     "__CLASS__": "Adzuna::API::Response::Company"
+    },
+    "title": "Analyst Planview Platform Data & Reporting",
+    "contract_time": "full_time"
+   }
+  ],
+  "mean": 1300000,
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 65
+ }
+}

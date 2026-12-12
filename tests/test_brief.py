@@ -241,30 +241,28 @@ def test_markdown_links_five_postings_without_query_strings(monkeypatch):
 
 
 def recorded_bangalore() -> tuple[list[dict], int, str]:
-    """(relevant postings, headline count, capture time) from the clear sample's two searches."""
+    """(relevant postings, headline count, capture time) from the clear sample's two pages."""
     search = {
         "title_only": "data analyst",
         "where": "bangalore",
+        "distance": 30,
         "country": "in",
         "page": 1,
         "max_days_old": 30,
         "results_per_page": 50,
     }
-    records = [
-        recorder.load("adzuna", search),
-        recorder.load("adzuna", search | {"title_only": "data analytics specialist"}),
-    ]
+    records = [recorder.load("adzuna", search | {"page": page}) for page in (1, 2)]
     found = [to_posting(item).model_dump() for r in records for item in r["response"]["results"]]
-    wanted = ["Data Analyst", "Data Analytics Specialist"]
-    postings, _ = relevance.split_relevant(relevance.dedupe(found), wanted)
+    postings, _ = relevance.split_relevant(relevance.dedupe(found), ["Data Analyst"])
     return postings, records[0]["response"]["count"], max(r["captured_at"] for r in records)
 
 
 def test_the_same_fixtures_give_the_same_outlook_twice():
-    """The model tagged 22 to 25 of these 50 with a level, either side of the half that scores."""
+    """The model's level tags sat either side of the half that scores, from one run to the next."""
     postings, headline, captured_at = recorded_bangalore()
+    half = (len(postings) + 1) // 2
     outlooks = []
-    for tagged, scored_before in ((24, False), (25, True)):
+    for tagged, scored_before in ((half - 1, False), (half, True)):
         levels = ["senior"] * tagged + ["unstated"] * (len(postings) - tagged)
         assert (metrics.senior_share(levels) is not None) is scored_before  # the two runs differ
         data = state(postings, headline_count=headline, captured_at=captured_at)

@@ -46,5 +46,31 @@
    "title_only": "data analytics specialist",
    "where": "bangalore"
   }
+ },
+ {
+  "at": "2026-12-12T19:29:45+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "in",
+   "distance": 30,
+   "max_days_old": 30,
+   "page": 1,
+   "results_per_page": 50,
+   "title_only": "data analyst",
+   "where": "bangalore"
+  }
+ },
+ {
+  "at": "2026-12-12T19:29:50+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "in",
+   "distance": 30,
+   "max_days_old": 30,
+   "page": 2,
+   "results_per_page": 50,
+   "title_only": "data analyst",
+   "where": "bangalore"
+  }
  }
 ]
