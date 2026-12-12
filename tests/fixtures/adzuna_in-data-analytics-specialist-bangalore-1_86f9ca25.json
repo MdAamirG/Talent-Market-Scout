@@ -1,0 +1,45 @@
+{
+ "source": "adzuna",
+ "captured_at": "2026-12-12T19:04:45+00:00",
+ "params": {
+  "country": "in",
+  "max_days_old": 30,
+  "page": 1,
+  "results_per_page": 50,
+  "title_only": "data analytics specialist",
+  "where": "bangalore"
+ },
+ "response": {
+  "count": 1,
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "results": [
+   {
+    "created": "2026-12-09T12:44:28Z",
+    "__CLASS__": "Adzuna::API::Response::Job",
+    "description": "Data Analytics Sales Specialist, Google Cloud Share Data Analytics Sales Specialist, Google Cloud _corporate_fare_ Google _place_ Mumbai, Maharashtra, India; Bengaluru, Karnataka, India Advanced Experience owning outcomes and decision making, solving ambiguous problems and influencing stakeholders; deep expertise in domain. Share Data Analytics Sales Specialist, Google Cloud _info_outline_ XNote: By applying to this position you will have an opportunity to share your preferred working location …",
+    "redirect_url": "https://www.adzuna.in/details/5995666742?utm_medium=api&utm_source=REDACTED",
+    "category": {
+     "label": "IT Jobs",
+     "tag": "it-jobs",
+     "__CLASS__": "Adzuna::API::Response::Category"
+    },
+    "title": "Data Analytics Sales Specialist, Google Cloud",
+    "company": {
+     "__CLASS__": "Adzuna::API::Response::Company",
+     "display_name": "Google"
+    },
+    "id": "5995666742",
+    "location": {
+     "__CLASS__": "Adzuna::API::Response::Location",
+     "display_name": "Bangalore, Karnataka",
+     "area": [
+      "India",
+      "Karnataka",
+      "Bangalore"
+     ]
+    },
+    "salary_is_predicted": "0"
+   }
+  ]
+ }
+}
