@@ -8,7 +8,13 @@ import os
 
 import httpx
 from langchain_core.tools import tool
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import (
+    RetryCallState,
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from scout import recorder
 from scout.schemas import Posting
@@ -50,6 +56,10 @@ class SearchFailed(Exception):
     """A search that cannot be answered; the message is safe to show the model and the user."""
 
 
+class BudgetSpent(SearchFailed):
+    """Refused by our own call limit before anything was sent, so it says nothing about Adzuna."""
+
+
 class _Retryable(SearchFailed):
     """Rate limits, server errors and timeouts are worth another try."""
 
@@ -75,9 +85,14 @@ def to_posting(item: dict) -> Posting:
     )
 
 
+def _no_calls_left(_state: RetryCallState) -> bool:
+    """Never retry into a spent limit, so that the failure which did happen is the one reported."""
+    return recorder.calls_left() == 0
+
+
 @retry(
     retry=retry_if_exception_type(_Retryable),
-    stop=stop_after_attempt(3),
+    stop=stop_after_attempt(3) | _no_calls_left,
     wait=wait_exponential(min=1, max=8),
     reraise=True,
 )
@@ -87,7 +102,7 @@ def _call_adzuna(params: dict, app_id: str, app_key: str) -> dict:
     Error messages never include the URL or the underlying exception, which contain the keys.
     """
     if not recorder.spend_call(SOURCE, params):
-        raise SearchFailed("the live call budget or this run's call limit is used up")
+        raise BudgetSpent("the live call budget or this run's call limit is used up")
     filters = {k: v for k, v in params.items() if k not in ("country", "page") and v != ""}
     query = {"app_id": app_id, "app_key": app_key} | filters
     url = f"{BASE_URL}/{params['country']}/search/{params['page']}"
@@ -221,6 +236,9 @@ def search_jobs(
     except LookupError:
         logger.info("search_jobs miss: %s", describe(params))
         return _miss_message(params), artifact | {"status": "miss"}
+    except BudgetSpent as error:
+        logger.info("search_jobs not run: %s: %s", describe(params), error)
+        return f"Search not run: {error}.", artifact | {"status": "budget"}
     except SearchFailed as error:
         logger.warning("search_jobs failed: %s", error)
         return f"Search failed: {error}.", artifact | {"error": str(error)}

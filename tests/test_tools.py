@@ -107,7 +107,7 @@ def test_spent_budget_refuses_without_calling(monkeypatch):
     (recorder.FIXTURE_DIR / "call_ledger.json").write_text(json.dumps(ledger))
     requested = fake_http(monkeypatch)
     text, artifact = run()
-    assert artifact["status"] == "error"
+    assert artifact["status"] == "budget"
     assert "budget" in text
     assert requested == []
 

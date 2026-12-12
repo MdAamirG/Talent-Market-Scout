@@ -393,3 +393,9 @@
 - **Options:** hand-written Mermaid; the raw output; a script that cleans the raw output.
 - **Chosen:** `scripts/update_graph_diagram.py` removes LangGraph's config block and styles, adds the `neutral` theme and writes the README between two markers. A test fails when the README is out of date. The two routing edges are mapped from labels in `graph.py`, so the diagram shows them.
 - **Trade-off:** the script depends on the shape of `draw_mermaid()`'s output, and the routing functions return labels instead of node names.
+
+## A search refused by the call limit is not a failure
+- **Context:** a search refused by `--max-calls` or the call ledger counted towards the two failed searches, so a capped run said searching had stopped although Adzuna was fine.
+- **Options:** count it as a failure; give it its own status.
+- **Chosen:** the tool returns the status `budget`. It never counts towards the stop, and the run notes list it under "Not run, call limit reached".
+- **Trade-off:** after the limit is reached the model may still ask for searches, up to the round's cap, because a saved one can still answer.

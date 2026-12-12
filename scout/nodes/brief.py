@@ -107,6 +107,7 @@ def write_brief(state: ScoutState) -> dict:
             excluded_titles=state["excluded_titles"],
             searches=state.get("searches", []),
             replay_misses=state.get("replay_misses", []),
+            searches_not_run=state.get("not_run", []),
             errors=state.get("errors", []),
             fallbacks=notes,
             model_used=state.get("models_used", []) + calls,

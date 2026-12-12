@@ -171,6 +171,7 @@ class RunNotes(BaseModel):
     postings_without_extraction: int
     searches: list[str]
     replay_misses: list[str]
+    searches_not_run: list[str]  # refused by the live call limit; not failures
     errors: list[str]
     fallbacks: list[str]  # steps done in Python because a model failed
     model_used: list[ModelCall]

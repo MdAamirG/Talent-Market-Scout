@@ -193,7 +193,8 @@ Good-to-have (aim for the first four):
 - [ ] LangGraph Store for currency preference across runs
 Other form fields: write-up = WRITEUP.md in repo (one page: Architecture, Human-in-the-loop, Failure modes,
 What's next). README must include Python version, setup, rate-limit notes and trade-offs.
-Before submitting: `git log -p | grep -iE "api_key|app_key|AIza"` returns nothing; no PDF in history.
+Before submitting: `git log -p | grep -nE "AIza[0-9A-Za-z_-]{20,}|sk-or-[0-9A-Za-z-]{20,}|_KEY[=][^[:space:]#]+"`
+returns nothing; no PDF in history. (`[=]` is a plain `=`, written so that this line does not match itself.)
 
 ## Living docs Claude Code must maintain
 - `docs/DECISIONS.md` (public): after any non-trivial choice, append an entry:

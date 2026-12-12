@@ -65,6 +65,7 @@ def _run_notes(notes: dict) -> list[str]:
     lines += asked + notes["assumptions"] + notes["widenings"]
     lines += [f"Search: {line}" for line in notes["searches"]]
     lines += [f"No saved response: {line}" for line in notes["replay_misses"]]
+    lines += [f"Not run, call limit reached: {line}" for line in notes["searches_not_run"]]
     lines += [f"Problem: {line}" for line in notes["errors"]]
     lines += [f"Fallback: {line}" for line in notes["fallbacks"]]
     lines += _models(notes["model_used"])

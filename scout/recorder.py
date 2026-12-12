@@ -91,6 +91,11 @@ def calls_used() -> int:
     return len(_ledger())
 
 
+def calls_left() -> int:
+    """Requests this run may still send."""
+    return max(0, _run_ceiling - calls_used())
+
+
 def spend_call(source: str, params: dict) -> bool:
     """Count one request against the budget before sending it. False means no calls are left."""
     entries = _ledger()

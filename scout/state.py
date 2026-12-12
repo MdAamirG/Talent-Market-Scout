@@ -39,6 +39,7 @@ class ScoutState(TypedDict, total=False):
     captured_at: str  # when the newest data used was captured
     searches: Annotated[list[str], operator.add]  # searches that returned data
     replay_misses: Annotated[list[str], operator.add]  # searches with no saved response
+    not_run: Annotated[list[str], operator.add]  # searches refused by the live call limit
     errors: Annotated[list[str], operator.add]  # failed searches, shown in run notes
     fallbacks: Annotated[list[str], operator.add]  # steps Python did because a model failed
     # One record per posting, appended by the parallel batches: id, skills, seniority, method

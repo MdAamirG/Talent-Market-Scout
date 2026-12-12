@@ -293,6 +293,7 @@ def tools(state: ScoutState) -> dict:
         "captured_at": captured_at,
         "searches": [r["search"] for r in results if r["status"] in ("live", "replay")],
         "replay_misses": [r["search"] for r in results if r["status"] == "miss"],
+        "not_run": [r["search"] for r in results if r["status"] == "budget"],
         "errors": [f"{r['search']}: {r['error']}" for r in results if r["status"] == "error"]
         + gave_up,
     }

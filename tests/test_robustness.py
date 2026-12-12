@@ -186,6 +186,37 @@ def test_jobs_api_down_stops_after_two_failures_and_says_no_data(monkeypatch):
     )
 
 
+@pytest.mark.parametrize("refused_by", ["--max-calls", "ledger"])
+def test_a_search_refused_by_the_call_limit_is_not_a_failure(monkeypatch, refused_by):
+    class Response:
+        status_code = 200
+
+        def json(self):
+            return {"count": 5, "results": [ADVERT]}
+
+    monkeypatch.setenv("SCOUT_LIVE", "1")
+    monkeypatch.setenv("ADZUNA_APP_ID", "id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "key")
+    monkeypatch.setattr(tools.httpx, "get", lambda *args, **kwargs: Response())
+    monkeypatch.setattr(recorder, "_run_ceiling", recorder.CALL_BUDGET)  # restored afterwards
+    if refused_by == "--max-calls":
+        recorder.cap_this_run(1)
+        sent = 1
+    else:
+        for _ in range(recorder.CALL_BUDGET):
+            recorder.spend_call("adzuna", {})
+        sent = 0
+    calls = [search_call(n, what=f"role {n}") for n in range(4)]
+    use_script(monkeypatch, [assessment(clear=True)], [AIMessage(content="", tool_calls=calls)])
+    result = run()
+
+    notes = result["brief"]["run_notes"]
+    assert result["search_failures"] == 0 and notes["errors"] == []
+    assert len(notes["searches"]) == sent
+    assert len(notes["searches_not_run"]) == 4 - sent
+    assert notes["fetch_attempts"] == 3  # unlike an outage, saved searches could still answer
+
+
 def test_a_large_target_does_not_hit_the_recursion_limit(monkeypatch):
     """1,000 postings allows 21 searches a round, more steps than a fixed limit of 80."""
     turns = [turn(n, f"role {n}") for n in range(63)]
