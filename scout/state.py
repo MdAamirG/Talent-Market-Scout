@@ -29,6 +29,8 @@ class ScoutState(TypedDict, total=False):
     excluded_titles: list[str]  # a few examples of them
     widenings: Annotated[list[str], operator.add]  # what each retry changed
     round_searches: int  # searches made in the current round
+    idle_turns: int  # model turns in a row that ran no search; two end the round
+    searched: Annotated[list[str], operator.add]  # exact requests made, never made again
     relevant_count: int  # relevant postings so far, after duplicates
     headline_count: int | None  # Adzuna's total for the main title in the place asked for
     total_counts: Annotated[list[dict], operator.add]  # TotalCount of every search

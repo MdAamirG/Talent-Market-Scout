@@ -351,3 +351,9 @@
 - **Options:** one global list; a graph-wide callback in the CLI; a callback per call whose result the node returns.
 - **Chosen:** nodes call `llm.ask`, which records `{node, model}`; the entries are appended to `models_used` by a reducer. It works the same from the CLI and a web app.
 - **Trade-off:** only answered calls are listed. A model that failed shows up as the fallback that answered in its place.
+
+## An identical search never runs twice in a run
+- **Context:** a model sometimes asks for a search it has already made, which costs a live call and returns postings we have.
+- **Options:** tell the model in the prompt; cache inside the tool; check in the `tools` node.
+- **Chosen:** the `tools` node builds the exact request the tool would send and replies "Already searched: see earlier result." to a repeat, whether the first one succeeded, missed or failed. A repeat does not count against the search limit. Two turns in a row that run nothing end the round, so a model cannot loop.
+- **Trade-off:** a search that failed is not tried again in the same run, beyond the retries inside the call.

@@ -1,5 +1,6 @@
 """Plan the search, then let the model call the jobs tool within limits Python enforces."""
 
+import json
 import logging
 import math
 
@@ -7,17 +8,27 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langgraph.graph.message import REMOVE_ALL_MESSAGES, RemoveMessage
 from langgraph.prebuilt import ToolNode
 from langgraph.types import Send
+from pydantic import ValidationError
 
 from scout import llm, metrics, recorder, relevance
 from scout.nodes.analyse import batches
 from scout.nodes.trace import logged
 from scout.schemas import Broadening, SearchPlan
 from scout.state import ScoutState
-from scout.tools import CATEGORIES, RESULTS_PER_PAGE, SOURCE, saved_search_lines, search_jobs
+from scout.tools import (
+    CATEGORIES,
+    RESULTS_PER_PAGE,
+    SOURCE,
+    saved_search_lines,
+    search_jobs,
+    search_params,
+)
 
 logger = logging.getLogger("scout.graph")
 MAX_SEARCHES = 4  # per round, unless the target needs more pages than that
 MAX_ROUNDS = 3  # the first fetch and at most two retries
+MAX_IDLE_TURNS = 2  # one chance to choose again after a turn that ran nothing
+ALREADY_SEARCHED = "Already searched: see earlier result."
 FILTERS = ("what_exclude", "category")
 # What a model may write as the place when it means the whole country.
 WHOLE_COUNTRY = {
@@ -109,7 +120,11 @@ def fetch_agent(state: ScoutState) -> dict:
     update: dict = {}
     if not state.get("messages"):  # an empty conversation means a new round
         opening = _opening(state)
-        update = {"fetch_attempts": state["fetch_attempts"] + 1, "round_searches": 0}
+        update = {
+            "fetch_attempts": state["fetch_attempts"] + 1,
+            "round_searches": 0,
+            "idle_turns": 0,
+        }
     history = state.get("messages", []) + opening
     calls: list[dict] = []
     reply = llm.ask(llm.chat_with_tools([search_jobs]), history, "fetch_agent", calls)
@@ -159,6 +174,15 @@ def _is_headline(params: dict, state: ScoutState) -> bool:
     )
 
 
+def _search_key(args: dict) -> str | None:
+    """The request these arguments would send, or None if the tool would reject them."""
+    try:
+        checked = search_jobs.args_schema.model_validate(args)  # fills in the defaults
+    except ValidationError:
+        return None
+    return json.dumps(recorder.canonical(search_params(**checked.model_dump())))
+
+
 @logged
 def tools(state: ScoutState) -> dict:
     """Run the searches one at a time, apply the limits and tally what came back.
@@ -171,6 +195,7 @@ def tools(state: ScoutState) -> dict:
     made, relevant = state["round_searches"], state["relevant_count"]
     headline, captured_at = state.get("headline_count"), state.get("captured_at", "")
     replies, results, postings, totals = [], [], [], []
+    done_before, new_keys = set(state.get("searched", [])), []
 
     for call in state["messages"][-1].tool_calls:
         if made >= cap or relevant >= target:
@@ -184,6 +209,13 @@ def tools(state: ScoutState) -> dict:
         if state["fetch_attempts"] == 1 and made == 0:
             # The first search stays unfiltered so that its total is a clean demand figure.
             args = {key: value for key, value in args.items() if key not in FILTERS}
+        key = _search_key(args)
+        if key in done_before or key in new_keys:
+            # Not run and not counted: it would only spend a call on postings we already have.
+            replies.append(ToolMessage(ALREADY_SEARCHED, tool_call_id=call["id"]))
+            continue
+        if key:
+            new_keys.append(key)
         call = call | {"args": args}
         request = {"messages": [AIMessage(content="", tool_calls=[call])]}
         reply = _tool_node.invoke(request)["messages"][0]
@@ -220,6 +252,8 @@ def tools(state: ScoutState) -> dict:
         "messages": replies,
         "raw_postings": postings,
         "round_searches": made,
+        "idle_turns": 0 if made > state["round_searches"] else state.get("idle_turns", 0) + 1,
+        "searched": new_keys,
         "relevant_count": relevant,
         "headline_count": headline,
         "total_counts": totals,
@@ -231,9 +265,12 @@ def tools(state: ScoutState) -> dict:
 
 
 def route_after_tools(state: ScoutState) -> str:
-    """End the round once the target or the search limit is reached."""
-    done = state["relevant_count"] >= state["target_n"] or state["round_searches"] >= search_cap(
-        state["target_n"], state.get("max_searches")
+    """End the round at the target or the search limit, or when the model stops finding new ones."""
+    cap = search_cap(state["target_n"], state.get("max_searches"))
+    done = (
+        state["relevant_count"] >= state["target_n"]
+        or state["round_searches"] >= cap
+        or state["idle_turns"] >= MAX_IDLE_TURNS
     )
     return "dedupe_filter" if done else "fetch_agent"
 

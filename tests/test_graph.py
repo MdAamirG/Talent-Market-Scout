@@ -319,3 +319,47 @@ def test_live_mode_keeps_the_planners_spelling(monkeypatch):
     monkeypatch.setenv("SCOUT_LIVE", "1")
     assert settle_place("Bengaluru", "in") == "Bengaluru"  # that is what will be recorded
     assert settle_place("India", "in") == ""
+
+
+def save_thirty_adverts() -> None:
+    """Enough relevant postings that there is no retry, so one round's messages can be checked."""
+    adverts = [
+        {"id": str(n), "title": "Data Analyst", "company": {"display_name": f"Company {n}"}}
+        for n in range(30)
+    ]
+    recorder.save("adzuna", SEARCH, {"count": 900, "results": adverts}, [])
+
+
+def test_an_identical_search_runs_only_once_and_is_not_counted(monkeypatch):
+    save_thirty_adverts()
+    spelled_differently = search_call(2, what="Data  Analyst")
+    spelled_differently["args"]["page"] = 1  # the default, written out
+    turns = [
+        AIMessage(content="", tool_calls=[search_call(1), spelled_differently]),
+        turn(3, "data analyst"),  # the same again, in a later turn
+        turn(4, "mis executive"),  # a new search: still allowed with a cap of two
+    ]
+    use_script(monkeypatch, [assessment(clear=True)], turns)
+
+    state = {"request": "Data Analyst, Bangalore", "max_searches": 2}
+    result = build_graph().invoke(state, CONFIG)
+
+    replies = [m.content for m in result["messages"] if m.type == "tool"]
+    assert [r == "Already searched: see earlier result." for r in replies] == [
+        False,
+        True,
+        True,
+        False,
+    ]
+    notes = result["brief"]["run_notes"]
+    assert len(notes["searches"]) == 1 and len(notes["replay_misses"]) == 1
+    assert len(result["searched"]) == 2
+
+
+def test_a_model_that_only_repeats_itself_ends_the_round(monkeypatch):
+    save_thirty_adverts()
+    turns = [turn(n, "data analyst") for n in range(20)]
+    use_script(monkeypatch, [assessment(clear=True)], turns)
+    result = build_graph().invoke({"request": "Data Analyst, Bangalore"}, CONFIG)
+    assert sum(m.type == "ai" for m in result["messages"]) == 3  # one search, two repeats
+    assert result["brief"]["run_notes"]["postings_analysed"] == 30

@@ -141,6 +141,36 @@ def _miss_message(params: dict) -> str:
     )
 
 
+def search_params(
+    title: str,
+    where: str = "",
+    country: str = "in",
+    page: int = 1,
+    max_days_old: int = 30,
+    what_exclude: str = "",
+    category: str = "",
+    location0: str = "",
+    location1: str = "",
+) -> dict:
+    """The exact request these arguments make. It names the fixture and spots repeated searches."""
+    params = {
+        "title_only": title,
+        "where": "" if location0 else where,  # location0 and location1 replace where
+        "country": country.lower(),
+        "page": page,
+        "max_days_old": max_days_old,
+        "results_per_page": RESULTS_PER_PAGE,
+    }
+    optional = {
+        "what_exclude": what_exclude,
+        "category": category if category in CATEGORIES else "",
+        "location0": location0,
+        "location1": location1,
+    }
+    # Unused options stay out, so they never change which saved response matches.
+    return params | {key: value for key, value in optional.items() if value}
+
+
 @tool(response_format="content_and_artifact")
 def search_jobs(
     title: str,
@@ -168,22 +198,17 @@ def search_jobs(
     """
     # The model reads the text; the artifact carries the postings into state without
     # spending tokens on 50 descriptions.
-    params = {
-        "title_only": title,
-        "where": "" if location0 else where,  # location0 and location1 replace where
-        "country": country.lower(),
-        "page": page,
-        "max_days_old": max_days_old,
-        "results_per_page": RESULTS_PER_PAGE,
-    }
-    optional = {
-        "what_exclude": what_exclude,
-        "category": category if category in CATEGORIES else "",
-        "location0": location0,
-        "location1": location1,
-    }
-    # Unused options stay out, so they never change which saved response matches.
-    params |= {key: value for key, value in optional.items() if value}
+    params = search_params(
+        title,
+        where,
+        country,
+        page,
+        max_days_old,
+        what_exclude,
+        category,
+        location0,
+        location1,
+    )
     artifact = {
         "search": describe(params),
         "params": params,
