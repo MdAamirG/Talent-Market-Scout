@@ -42,3 +42,15 @@
 - **Options:** serve the closest saved response, or report the miss.
 - **Chosen:** no fuzzy matching. The tool says there is no saved response and lists the saved searches; the miss goes in the run notes. With `SCOUT_LIVE=1`, each query is saved under its exact parameters.
 - **Trade-off:** a replayed run can find less than a live one. In return, a brief never carries another search's numbers.
+
+## The 25-call budget is enforced in code
+- **Context:** there are only 25 live Adzuna calls, and one run can make up to 6 searches.
+- **Options:** trust ourselves to count, or count in code. In live mode, refetch a saved search or replay it.
+- **Chosen:** every HTTP request, retries and failures included, is written to `tests/fixtures/call_ledger.json` before it is sent. A saved response is always used, even with `SCOUT_LIVE=1`. Saved searches are matched ignoring letter case and repeated spaces, and nothing else.
+- **Trade-off:** refreshing a saved search means deleting its file first.
+
+## The tool returns text to the model and postings to the state
+- **Context:** `ToolNode` only appends messages, and 50 job descriptions per call would be a lot of tokens to resend to the model.
+- **Options:** put the postings in the tool message, or return them as the message's artifact.
+- **Chosen:** `response_format="content_and_artifact"`. The model reads a short summary; the `tools` node copies the artifact into `raw_postings`, records misses and errors, and enforces the 6-call cap.
+- **Trade-off:** the model picks its next search from counts and titles only, not the descriptions.
