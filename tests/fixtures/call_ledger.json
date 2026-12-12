@@ -1,0 +1,14 @@
+[
+ {
+  "at": "2026-12-12T14:31:53+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "in",
+   "max_days_old": 30,
+   "page": 1,
+   "results_per_page": 50,
+   "what": "data analyst",
+   "where": "bangalore"
+  }
+ }
+]

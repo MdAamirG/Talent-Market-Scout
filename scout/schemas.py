@@ -1,0 +1,78 @@
+"""Pydantic models: the shapes that cross a boundary (job APIs, the LLM, the final brief)."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class Posting(BaseModel):
+    """One job advert in a source-neutral shape, so a second jobs API only needs a normaliser."""
+
+    source: str = Field(description="Which API it came from, e.g. 'adzuna'")
+    id: str
+    title: str
+    company: str | None = None
+    location: str | None = None
+    area: list[str] = Field(default_factory=list, description="Country, region, city")
+    description: str = Field(default="", description="Adzuna truncates this to 500 characters")
+    created: str | None = Field(default=None, description="ISO 8601 posting date")
+    salary_min: float | None = None
+    salary_max: float | None = None
+    salary_is_predicted: bool = Field(
+        default=False, description="True when the API estimated the pay, so it is not disclosed pay"
+    )
+    contract_time: str | None = None
+    url: str | None = None
+    category: str | None = None
+
+
+class HiringRequest(BaseModel):
+    """What the recruiter is asking for, as far as we understand it."""
+
+    role: str = Field(description="Job title to search for; empty string if unknown")
+    location: str = Field(description="City or region; empty string for country-wide or unknown")
+    country_code: str = Field(description="Two-letter code such as in, us, gb")
+    seniority: str | None = Field(default=None, description="e.g. junior, senior, manager")
+
+
+class ClarityAssessment(BaseModel):
+    """The model's judgement on whether we can search yet."""
+
+    request: HiringRequest
+    is_clear: bool = Field(description="True if role and location are specific enough to search")
+    questions: list[str] = Field(
+        default_factory=list, description="At most 2 short questions; empty when is_clear"
+    )
+    assumptions: list[str] = Field(
+        default_factory=list, description="Anything filled in that the user did not say"
+    )
+
+
+class SearchPlan(BaseModel):
+    """How we intend to search; the fetch agent turns this into tool calls."""
+
+    title_variants: list[str] = Field(description="2-4 job titles, most common first")
+    where: str = Field(description="City or region; empty string for country-wide")
+    country: str = Field(description="Two-letter country code")
+    max_days_old: Literal[30, 60, 90] = 30
+
+
+class RunNotes(BaseModel):
+    """How the brief was produced, so a reader can judge how far to trust it."""
+
+    questions_asked: list[str]
+    answers_given: list[str]
+    assumptions: list[str]
+    postings_analysed: int
+    total_available: int | None
+    fetch_attempts: int
+    searches: list[str]
+    replay_misses: list[str]
+    errors: list[str]
+
+
+class MarketBrief(BaseModel):
+    """The deliverable. Phase 1 holds counts only; insights and recommendations come next."""
+
+    summary: str
+    run_notes: RunNotes
