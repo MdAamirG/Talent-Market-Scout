@@ -5,6 +5,8 @@ A take-home assessment (deadline: Mon 14 Dec 2026, 11:30 PM IST). A human-in-the
 LangGraph + LangChain that turns a hiring request ("Data Analyst, Bangalore") into an evidence-backed
 talent market brief: open-job volume, pay, top skills, hiring outlook.
 
+Phases 2–4 are specified in `docs/SPEC.md`; the reasons are in `docs/DECISIONS.md`.
+
 The author must be able to explain every line in a live interview. Prefer simple, readable code over
 clever abstractions. Add short docstrings explaining *why*, not just *what*.
 
