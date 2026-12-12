@@ -36,4 +36,6 @@ class ScoutState(TypedDict, total=False):
     searches: Annotated[list[str], operator.add]  # searches that returned data
     replay_misses: Annotated[list[str], operator.add]  # searches with no saved response
     errors: Annotated[list[str], operator.add]  # failed searches, shown in run notes
+    # One record per posting, appended by the parallel batches: id, skills, seniority, method
+    batch_results: Annotated[list[dict], operator.add]
     brief: dict  # MarketBrief

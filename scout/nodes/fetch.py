@@ -6,8 +6,10 @@ import math
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.graph.message import REMOVE_ALL_MESSAGES, RemoveMessage
 from langgraph.prebuilt import ToolNode
+from langgraph.types import Send
 
 from scout import llm, metrics, recorder, relevance
+from scout.nodes.analyse import batches
 from scout.nodes.trace import logged
 from scout.schemas import Broadening, SearchPlan
 from scout.state import ScoutState
@@ -227,10 +229,14 @@ def dedupe_filter(state: ScoutState) -> dict:
     }
 
 
-def route_after_filter(state: ScoutState) -> str:
-    """The enough-or-broaden conditional edge: at most two retries."""
-    short = len(state["postings"]) < metrics.ENOUGH
-    return "broaden_plan" if short and state["fetch_attempts"] < MAX_ROUNDS else "write_brief"
+def route_after_filter(state: ScoutState) -> str | list[Send]:
+    """The enough-or-broaden edge (at most two retries), then one Send per batch."""
+    postings = state["postings"]
+    if len(postings) < metrics.ENOUGH and state["fetch_attempts"] < MAX_ROUNDS:
+        return "broaden_plan"
+    if not postings:
+        return "write_brief"  # an empty list of Sends would end the run with no brief
+    return [Send("analyse_batch", {"batch": batch}) for batch in batches(postings)]
 
 
 def widen(plan: dict, retry: int, suggestion: Broadening) -> tuple[dict, str]:

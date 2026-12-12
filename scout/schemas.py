@@ -61,6 +61,20 @@ class SearchPlan(BaseModel):
     state: str = Field(default="", description="Set by the program; leave empty")
 
 
+class PostingExtraction(BaseModel):
+    """What the model read in one advert. Skills are checked against the text afterwards."""
+
+    id: str
+    skills: list[str] = Field(default_factory=list, description="Hard skills and tools named")
+    seniority: Literal["junior", "mid", "senior", "unstated"] = "unstated"
+
+
+class BatchResult(BaseModel):
+    """The model's answer for one batch of adverts."""
+
+    postings: list[PostingExtraction]
+
+
 class Broadening(BaseModel):
     """Names the model supplies when too few postings were found. Python decides how to use them."""
 

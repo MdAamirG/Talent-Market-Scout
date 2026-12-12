@@ -1,13 +1,23 @@
 """The graph with a scripted model: pause and resume, skipping the pause, and the search cap."""
 
+import json
+
 import pytest
 from langchain_core.messages import AIMessage
 from langgraph.types import Command
 
 from scout import llm, recorder
 from scout.graph import build_graph
+from scout.nodes.analyse import analyse_batch
 from scout.nodes.fetch import search_cap, widen
-from scout.schemas import Broadening, ClarityAssessment, HiringRequest, SearchPlan
+from scout.schemas import (
+    BatchResult,
+    Broadening,
+    ClarityAssessment,
+    HiringRequest,
+    PostingExtraction,
+    SearchPlan,
+)
 
 CONFIG = {"configurable": {"thread_id": "test"}, "recursion_limit": 40}
 ITEM = {"id": "1", "title": "Data Analyst", "company": {"display_name": "Acme"}}
@@ -40,6 +50,18 @@ class Script:
         return self.replies.pop(0) if self.replies else self.default
 
 
+class Extractor:
+    """Answers any batch with SQL for every advert, and remembers the batch sizes."""
+
+    def __init__(self):
+        self.sizes: list[int] = []
+
+    def invoke(self, messages):
+        ids = [json.loads(line)["id"] for line in messages[-1][1].splitlines()]
+        self.sizes.append(len(ids))
+        return BatchResult(postings=[PostingExtraction(id=i, skills=["SQL"]) for i in ids])
+
+
 def assessment(clear: bool, role: str = "Data Analyst") -> ClarityAssessment:
     return ClarityAssessment(
         request=HiringRequest(role=role, location="Bangalore", country_code="in"),
@@ -53,16 +75,19 @@ def search_call(number: int, what: str = "data analyst") -> dict:
     return {"name": "search_jobs", "args": args, "id": f"call-{number}"}
 
 
-def use_script(monkeypatch, assessments: list, agent_turns: list, broadenings=()) -> None:
+def use_script(monkeypatch, assessments: list, agent_turns: list, broadenings=()) -> Extractor:
+    extractor = Extractor()
     plan = SearchPlan(title_variants=["data analyst"], where="bangalore", country="in")
     structured = {
         ClarityAssessment: Script(*assessments),
         SearchPlan: Script(plan),
         Broadening: Script(*broadenings, default=Broadening(extra_titles=[])),
+        BatchResult: extractor,
     }
     agent = Script(*agent_turns, default=done())
     monkeypatch.setattr(llm, "structured", lambda schema: structured[schema])
     monkeypatch.setattr(llm, "chat_with_tools", lambda tools: agent)
+    return extractor
 
 
 def done() -> AIMessage:
@@ -188,3 +213,65 @@ def test_second_retry_widens_one_step(where, state, new_where, new_state):
     plan = SearchPlan(title_variants=["data analyst"], where=where, country="in").model_dump()
     wider, _ = widen(plan, 2, Broadening(extra_titles=[], containing_state=state))
     assert (wider["where"], wider["state"]) == (new_where, new_state)
+
+
+def test_more_than_200_postings_are_analysed_in_parallel_batches(monkeypatch):
+    for page in range(1, 6):
+        adverts = [
+            {
+                "id": f"{page}-{n}",
+                "title": "Data Analyst",
+                "description": "SQL",
+                "company": {"display_name": f"Company {page}-{n}"},
+            }
+            for n in range(50)
+        ]
+        recorder.save("adzuna", SEARCH | {"page": page}, {"count": 900, "results": adverts}, [])
+    calls = []
+    for page in range(1, 6):
+        call = search_call(page)
+        call["args"]["page"] = page
+        calls.append(call)
+    turns = [AIMessage(content="", tool_calls=calls)]
+    extractor = use_script(monkeypatch, [assessment(clear=True)], turns)
+
+    state = {"request": "Data Analyst, Bangalore", "target_n": 250}
+    result = build_graph().invoke(state, CONFIG)
+
+    assert sorted(extractor.sizes) == [25, 75, 75, 75]
+    assert len(result["batch_results"]) == 250
+    assert result["batch_results"][0]["skills"] == ["SQL"]
+
+
+def advert(number: int, text: str) -> dict:
+    return {"id": str(number), "title": "Data Analyst", "description": text}
+
+
+def test_batch_drops_unknown_ids_counts_missing_and_checks_skills(monkeypatch):
+    answer = BatchResult(
+        postings=[
+            PostingExtraction(id="1", skills=["SQL", "Excel"], seniority="senior"),
+            PostingExtraction(id="99", skills=["SQL"]),
+        ]
+    )
+    monkeypatch.setattr(llm, "structured", lambda schema: Script(answer))
+    update = analyse_batch({"batch": [advert(1, "Strong SQL"), advert(2, "Python")]})
+    first, second = update["batch_results"]
+    assert (first["skills"], first["rejected"], first["seniority"]) == (
+        ["SQL"],
+        ["Excel"],
+        "senior",
+    )
+    assert (second["id"], second["method"]) == ("2", "missing")
+
+
+def test_batch_falls_back_to_keywords_when_every_model_fails(monkeypatch):
+    class Broken:
+        def invoke(self, _messages):
+            raise TimeoutError("secret detail")
+
+    monkeypatch.setattr(llm, "structured", lambda schema: Broken())
+    update = analyse_batch({"batch": [advert(1, "Python and SQL")]})
+    assert update["batch_results"][0]["skills"] == ["SQL", "Python"]
+    assert update["batch_results"][0]["method"] == "keywords"
+    assert "TimeoutError" in update["errors"][0] and "secret detail" not in update["errors"][0]

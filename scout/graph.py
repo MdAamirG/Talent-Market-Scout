@@ -3,6 +3,7 @@
 START -> intake -> assess_clarity -> (ask_user -> assess_clarity)* -> plan_search
       -> fetch_agent <-> tools -> dedupe_filter -> write_brief -> END
 dedupe_filter -> broaden_plan -> fetch_agent while too few postings are relevant (two retries).
+Otherwise dedupe_filter fans out with Send: one parallel analyse_batch per 75 postings.
 """
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -10,7 +11,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from scout.nodes import brief, clarify, fetch
+from scout.nodes import analyse, brief, clarify, fetch
 from scout.state import ScoutState
 
 
@@ -26,6 +27,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         fetch.tools,
         fetch.dedupe_filter,
         fetch.broaden_plan,
+        analyse.analyse_batch,
         brief.write_brief,
     ):
         graph.add_node(node.__name__, node)
@@ -40,8 +42,11 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_conditional_edges("fetch_agent", fetch.route_after_agent, ["tools", "dedupe_filter"])
     graph.add_conditional_edges("tools", fetch.route_after_tools, ["fetch_agent", "dedupe_filter"])
     graph.add_conditional_edges(
-        "dedupe_filter", fetch.route_after_filter, ["broaden_plan", "write_brief"]
+        "dedupe_filter",
+        fetch.route_after_filter,
+        ["broaden_plan", "analyse_batch", "write_brief"],
     )
     graph.add_edge("broaden_plan", "fetch_agent")
+    graph.add_edge("analyse_batch", "write_brief")  # runs once, after every batch is done
     graph.add_edge("write_brief", END)
     return graph.compile(checkpointer=checkpointer or MemorySaver())
