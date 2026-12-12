@@ -95,6 +95,48 @@ class TotalCount(BaseModel):
     filtered: bool = Field(description="True if words or a category narrowed the search")
 
 
+Level = Literal["High", "Medium", "Low"]
+
+
+class Insight(BaseModel):
+    """One finding, with the postings it was computed from."""
+
+    dimension: Literal["demand", "pay", "skills", "employers", "recency"]
+    text: str
+    area: str = Field(description="The place this finding covers")
+    confidence: Level
+    n_postings: int
+    evidence_ids: list[str] = Field(description="Posting ids; n_postings of them")
+
+
+class SalaryBand(BaseModel):
+    """The recommended pay range, or why there is none."""
+
+    area: str
+    p25: float | None
+    p75: float | None
+    text: str
+
+
+class Recommendations(BaseModel):
+    job_title: str
+    salary_band: SalaryBand
+    top_skills: list[str]
+
+
+class HiringOutlook(BaseModel):
+    label: Literal["Favourable", "Competitive", "Hard to fill"]
+    reason: str
+    confidence: Level
+
+
+class Prose(BaseModel):
+    """The only words in the brief that the model writes."""
+
+    summary: str = Field(description="2 or 3 sentences for the recruiter")
+    outlook_reason: str = Field(description="1 or 2 sentences explaining the outlook label")
+
+
 class RunNotes(BaseModel):
     """How the brief was produced, so a reader can judge how far to trust it."""
 
@@ -109,13 +151,27 @@ class RunNotes(BaseModel):
     widenings: list[str]  # what each retry changed
     excluded_count: int  # postings dropped by the title rule
     excluded_titles: list[str]  # a few of them, so the rule can be checked
+    postings_in_place: int
+    postings_outside_place: int  # includes those whose location is unclear
+    location_unclear: int
+    pay_rules: dict[str, int]  # how each salary's period was decided
+    pay_unreadable: int  # pay stated but not usable
+    outliers_removed: int
+    pay_note: str  # set when too few postings disclose pay
+    postings_naming_skill: int
+    skills_rejected: int  # claimed by the model but not in the advert
+    keyword_fallback_postings: int
+    postings_without_extraction: int
     searches: list[str]
     replay_misses: list[str]
     errors: list[str]
 
 
 class MarketBrief(BaseModel):
-    """The deliverable. Phase 1 holds counts only; insights and recommendations come next."""
+    """The deliverable."""
 
     summary: str
+    insights: list[Insight]
+    recommendations: Recommendations
+    hiring_outlook: HiringOutlook
     run_notes: RunNotes

@@ -19,11 +19,12 @@ logger = logging.getLogger("scout.graph")
 MAX_SEARCHES = 4  # per round, unless the target needs more pages than that
 MAX_ROUNDS = 3  # the first fetch and at most two retries
 FILTERS = ("what_exclude", "category")
-COUNTRY_NAMES = {"in": "India", "us": "US", "gb": "UK"}  # as Adzuna's location0 spells them
 _tool_node = ToolNode([search_jobs])
 
-PLAN_SYSTEM = """You plan a job-board search. Give 2 to 4 job title variants, the most common first,
-the place to search and its two-letter country code."""
+PLAN_SYSTEM = """You plan a job-board search. Give the job title asked for, plus up to 3 other
+titles employers use for exactly the same job, most common first; the place to search; and its
+two-letter country code. Never list a neighbouring job: every posting with a listed title will be
+counted as the job asked for. For example, a Business Analyst is not a Data Analyst."""
 
 BROADEN_SYSTEM = """A job-board search found too few postings. Suggest up to 3 more job titles for
 the same job: close synonyms only, never a different job. If the place is a city, also name the
@@ -58,6 +59,7 @@ def plan_search(state: ScoutState) -> dict:
     )
     plan.target_n = state["target_n"]  # a run setting, not the model's choice
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
+    plan.country = plan.country.lower()  # the model sometimes answers "IN"
     logger.info("   plan=%s", plan.model_dump())
     return {"search_plan": plan.model_dump()}
 
@@ -123,7 +125,7 @@ def _place_args(plan: dict) -> dict:
         "location1": "",
     }
     if plan["state"]:
-        args |= {"where": "", "location0": COUNTRY_NAMES[plan["country"]]}
+        args |= {"where": "", "location0": relevance.COUNTRY_NAMES[plan["country"]]}
         args["location1"] = plan["state"]
     return args
 
@@ -235,7 +237,7 @@ def route_after_filter(state: ScoutState) -> str | list[Send]:
     if len(postings) < metrics.ENOUGH and state["fetch_attempts"] < MAX_ROUNDS:
         return "broaden_plan"
     if not postings:
-        return "write_brief"  # an empty list of Sends would end the run with no brief
+        return "compute_metrics"  # an empty list of Sends would end the run with no brief
     return [Send("analyse_batch", {"batch": batch}) for batch in batches(postings)]
 
 
@@ -252,9 +254,9 @@ def widen(plan: dict, retry: int, suggestion: Broadening) -> tuple[dict, str]:
     if not place:
         return plan, f"{titles}; the search was already country-wide"
     state = suggestion.containing_state.strip()
-    if state and not _same(state, place) and plan["country"] in COUNTRY_NAMES:
+    if state and not _same(state, place) and plan["country"] in relevance.COUNTRY_NAMES:
         return plan | {"where": "", "state": state}, f"{titles}; widened {place} to {state}"
-    country = COUNTRY_NAMES.get(plan["country"], plan["country"].upper())
+    country = relevance.COUNTRY_NAMES.get(plan["country"], plan["country"].upper())
     return plan | {"where": ""}, f"{titles}; widened {place} to {country}"
 
 

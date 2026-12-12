@@ -1,0 +1,152 @@
+"""Insights, the model's prose and the Markdown. No model and no network."""
+
+import pytest
+
+from scout import insights, llm
+from scout.nodes.brief import write_brief
+from scout.render import to_markdown
+from scout.schemas import MarketBrief, Prose
+
+CAPTURED = "2026-12-12T10:00:00+00:00"
+
+
+def posting(number: int, city: str = "Bangalore", salary: float | None = None, **fields) -> dict:
+    base = {
+        "source": "adzuna",
+        "id": str(number),
+        "title": "Data Analyst",
+        "company": f"Company {number}",
+        "location": city,
+        "area": ["India", "Karnataka", city],
+        "description": "SQL",
+        "created": "2026-12-10T00:00:00Z",
+        "salary_min": salary,
+        "salary_max": salary,
+        "salary_is_predicted": False,
+        "url": f"https://example.test/{number}?utm_source=REDACTED",
+    }
+    return base | fields
+
+
+def state(postings: list[dict], **fields) -> dict:
+    records = [
+        {"id": p["id"], "skills": ["SQL"], "rejected": [], "seniority": "senior", "method": "model"}
+        for p in postings
+    ]
+    base = {
+        "postings": postings,
+        "batch_results": records,
+        "hiring_request": {"role": "Data Analyst", "location": "Bangalore", "country_code": "in"},
+        "search_plan": {
+            "title_variants": ["data analyst"],
+            "where": "bangalore",
+            "state": "",
+            "country": "in",
+            "max_days_old": 30,
+        },
+        "headline_count": 600,
+        "total_counts": [],
+        "captured_at": CAPTURED,
+        "fetch_attempts": 1,
+        "clarification_qa": [],
+        "assumptions": [],
+        "target_n": 100,
+        "excluded_count": 0,
+        "excluded_titles": [],
+    }
+    return base | fields
+
+
+def by_dimension(metrics: dict) -> dict:
+    return {i["dimension"]: i for i in metrics["insights"]}
+
+
+def test_five_insights_each_traceable_to_postings():
+    postings = [posting(n, salary=600_000 + n * 10_000) for n in range(40)]
+    result = insights.build(state(postings))
+    found = by_dimension(result)
+    assert list(found) == ["demand", "pay", "skills", "employers", "recency"]
+    for insight in found.values():
+        assert insight["n_postings"] == len(insight["evidence_ids"]) > 0
+        assert set(insight["evidence_ids"]) <= {p["id"] for p in postings}
+    assert found["pay"]["confidence"] == "High"
+    assert found["skills"]["confidence"] == "Medium"  # one level down for short snippets
+    assert result["recommendations"]["top_skills"] == ["SQL"]
+    assert result["recommendations"]["salary_band"]["text"] == "₹7.0 lakh to ₹8.9 lakh a year"
+    assert result["outlook"]["label"] == "Hard to fill"
+
+
+def test_thin_pay_lists_figures_instead_of_a_band():
+    postings = [posting(n, salary=600_000 if n < 2 else None) for n in range(12)]
+    result = insights.build(state(postings))
+    band = result["recommendations"]["salary_band"]
+    assert band["p25"] is None
+    assert "not enough disclosed pay" in band["text"] and "(posting 0)" in band["text"]
+    assert result["notes"]["pay_note"].startswith("Pay is thin: only 2")
+
+
+def test_small_city_uses_the_wider_area_one_level_lower():
+    postings = [posting(n) for n in range(3)] + [posting(n, city="Mysore") for n in range(3, 33)]
+    widened = state(postings)
+    widened["search_plan"] |= {"where": "", "state": "Karnataka"}
+    result = insights.build(widened)
+    employer = by_dimension(result)["employers"]
+    assert employer["area"] == "Karnataka" and employer["confidence"] == "Medium"
+    assert result["notes"]["postings_outside_place"] == 30
+
+
+def test_no_postings_gives_a_brief_that_says_so(monkeypatch):
+    monkeypatch.setattr(llm, "structured", lambda schema: pytest.fail("no model call expected"))
+    empty = state([], headline_count=None, captured_at="")
+    empty["metrics"] = insights.build(empty)
+    brief = write_brief(empty)["brief"]
+    assert brief["summary"].startswith("No data")
+    assert brief["insights"] == []
+    assert brief["hiring_outlook"]["label"] == "Competitive"
+    assert brief["hiring_outlook"]["confidence"] == "Low"
+    assert "No data." in to_markdown(brief, [], "Data Analyst, Bangalore")
+
+
+class Writer:
+    def __init__(self, *summaries):
+        self.summaries = list(summaries)
+        self.calls = 0
+
+    def invoke(self, _messages):
+        self.calls += 1
+        return Prose(summary=self.summaries.pop(0), outlook_reason="Demand is high.")
+
+
+@pytest.mark.parametrize(
+    ("summaries", "expected_calls", "kept"),
+    [
+        (["There are 600 postings."], 1, "There are 600 postings."),
+        (["There are 999 postings.", "There are 600 postings."], 2, "There are 600 postings."),
+        (["999 openings.", "998 openings."], 2, None),  # falls back to the template
+    ],
+)
+def test_prose_may_only_use_computed_numbers(monkeypatch, summaries, expected_calls, kept):
+    writer = Writer(*summaries)
+    monkeypatch.setattr(llm, "structured", lambda schema: writer)
+    data = state([posting(n) for n in range(40)])
+    data["metrics"] = insights.build(data)
+    brief = write_brief(data)["brief"]
+    MarketBrief.model_validate(brief)
+    assert writer.calls == expected_calls
+    if kept:
+        assert brief["summary"] == kept
+    else:
+        assert "999" not in brief["summary"] and "40 relevant postings" in brief["summary"]
+        assert "was not in the metrics" in brief["run_notes"]["errors"][0]
+
+
+def test_markdown_links_five_postings_without_query_strings(monkeypatch):
+    monkeypatch.setattr(llm, "structured", lambda schema: Writer("Fine."))
+    postings = [posting(n) for n in range(8)]
+    data = state(postings)
+    data["metrics"] = insights.build(data)
+    text = to_markdown(write_brief(data)["brief"], postings, "Data Analyst, Bangalore")
+    assert "[0](https://example.test/0), " in text
+    assert "utm_source" not in text
+    assert "and 3 more in brief.json" in text
+    assert "## Run notes" in text

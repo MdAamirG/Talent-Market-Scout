@@ -1,7 +1,8 @@
 """Wire the nodes into the graph.
 
 START -> intake -> assess_clarity -> (ask_user -> assess_clarity)* -> plan_search
-      -> fetch_agent <-> tools -> dedupe_filter -> write_brief -> END
+      -> fetch_agent <-> tools -> dedupe_filter -> analyse_batch -> compute_metrics
+      -> write_brief -> END
 dedupe_filter -> broaden_plan -> fetch_agent while too few postings are relevant (two retries).
 Otherwise dedupe_filter fans out with Send: one parallel analyse_batch per 75 postings.
 """
@@ -28,6 +29,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         fetch.dedupe_filter,
         fetch.broaden_plan,
         analyse.analyse_batch,
+        brief.compute_metrics,
         brief.write_brief,
     ):
         graph.add_node(node.__name__, node)
@@ -44,9 +46,10 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_conditional_edges(
         "dedupe_filter",
         fetch.route_after_filter,
-        ["broaden_plan", "analyse_batch", "write_brief"],
+        ["broaden_plan", "analyse_batch", "compute_metrics"],
     )
     graph.add_edge("broaden_plan", "fetch_agent")
-    graph.add_edge("analyse_batch", "write_brief")  # runs once, after every batch is done
+    graph.add_edge("analyse_batch", "compute_metrics")  # runs once, after every batch is done
+    graph.add_edge("compute_metrics", "write_brief")
     graph.add_edge("write_brief", END)
     return graph.compile(checkpointer=checkpointer or MemorySaver())

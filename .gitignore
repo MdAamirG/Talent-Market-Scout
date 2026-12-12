@@ -19,3 +19,6 @@ venv/
 # dev caches
 .cache.db
 .cache/
+
+# local run output (samples/ is committed, out/ is not)
+out/

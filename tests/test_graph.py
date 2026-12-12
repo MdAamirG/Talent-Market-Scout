@@ -16,6 +16,7 @@ from scout.schemas import (
     ClarityAssessment,
     HiringRequest,
     PostingExtraction,
+    Prose,
     SearchPlan,
 )
 
@@ -77,12 +78,14 @@ def search_call(number: int, what: str = "data analyst") -> dict:
 
 def use_script(monkeypatch, assessments: list, agent_turns: list, broadenings=()) -> Extractor:
     extractor = Extractor()
-    plan = SearchPlan(title_variants=["data analyst"], where="bangalore", country="in")
+    # Upper case on purpose: a real model has returned "IN".
+    plan = SearchPlan(title_variants=["data analyst"], where="bangalore", country="IN")
     structured = {
         ClarityAssessment: Script(*assessments),
         SearchPlan: Script(plan),
         Broadening: Script(*broadenings, default=Broadening(extra_titles=[])),
         BatchResult: extractor,
+        Prose: Script(default=Prose(summary="A summary.", outlook_reason="A reason.")),
     }
     agent = Script(*agent_turns, default=done())
     monkeypatch.setattr(llm, "structured", lambda schema: structured[schema])
@@ -240,6 +243,7 @@ def test_more_than_200_postings_are_analysed_in_parallel_batches(monkeypatch):
 
     assert sorted(extractor.sizes) == [25, 75, 75, 75]
     assert len(result["batch_results"]) == 250
+    assert len(result["brief"]["run_notes"]["total_counts"]) == 1  # five pages, one total
     assert result["batch_results"][0]["skills"] == ["SQL"]
 
 

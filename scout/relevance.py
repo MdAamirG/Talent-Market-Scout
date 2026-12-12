@@ -9,6 +9,7 @@ import re
 STEMS = dict.fromkeys(["analyst", "analysts", "analysis", "analytics", "analytic"], "analy")
 SENIORITY_WORDS = {"senior", "sr", "junior", "jr", "lead"}
 CITY_ALIASES = {"bangalore": "bengaluru", "cochin": "kochi", "gurugram": "gurgaon"}
+COUNTRY_NAMES = {"in": "India", "us": "US", "gb": "UK"}  # as Adzuna's areas spell them
 
 
 def _norm(text: str | None) -> str:

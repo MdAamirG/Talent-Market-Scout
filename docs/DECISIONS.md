@@ -315,3 +315,15 @@
 - **Options:** tell the model in the prompt; override the place and age in the `tools` node.
 - **Chosen:** the `tools` node writes `where`, `country`, `max_days_old` and the state fields from the plan into every call. The model chooses titles, pages and filters.
 - **Trade-off:** the model cannot try a different place or age on its own, even if that would help.
+
+## Insights are built in their own pure module
+- **Context:** turning metrics into sentences is long, and it should be testable without the graph.
+- **Options:** inside the brief node; in `metrics.py`; a module of its own.
+- **Chosen:** `insights.py` builds every insight, recommendation and the outlook. The `compute_metrics` node only calls it, and `write_brief` adds the model's two pieces of prose.
+- **Trade-off:** one more module.
+
+## A title variant must be the same job
+- **Context:** in a test run the planner listed "Business Analyst" as a variant of "Data Analyst", and the title rule then counted business analysts as relevant.
+- **Options:** filter the planner's variants in Python; tighten the instruction.
+- **Chosen:** the planner is told to give only other names for the same job, with that example.
+- **Trade-off:** it relies on the model following the instruction. The excluded titles in the run notes and the searches made are the check.

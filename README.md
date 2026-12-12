@@ -40,13 +40,21 @@ graph TD;
 	fetch_agent(fetch_agent)
 	tools(tools)
 	dedupe_filter(dedupe_filter)
+	broaden_plan(broaden_plan)
+	analyse_batch(analyse_batch)
+	compute_metrics(compute_metrics)
 	write_brief(write_brief)
 	__end__([<p>__end__</p>]):::last
 	__start__ --> intake;
+	analyse_batch --> compute_metrics;
 	ask_user --> assess_clarity;
 	assess_clarity -.-> ask_user;
 	assess_clarity -.-> plan_search;
-	dedupe_filter --> write_brief;
+	broaden_plan --> fetch_agent;
+	compute_metrics --> write_brief;
+	dedupe_filter -.-> analyse_batch;
+	dedupe_filter -.-> broaden_plan;
+	dedupe_filter -.-> compute_metrics;
 	fetch_agent -.-> dedupe_filter;
 	fetch_agent -.-> tools;
 	intake --> assess_clarity;

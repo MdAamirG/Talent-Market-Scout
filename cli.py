@@ -4,6 +4,8 @@ import argparse
 import json
 import logging
 import os
+import re
+import shlex
 import sys
 import uuid
 from pathlib import Path
@@ -11,7 +13,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langgraph.types import Command
 
-from scout import llm, recorder
+from scout import llm, recorder, render
 from scout.graph import build_graph
 
 
@@ -22,12 +24,34 @@ def setup_logging() -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
+def save_outputs(result: dict, out: Path, command: str) -> Path:
+    """Write brief.json, brief.md and questions.md into one folder per request."""
+    slug = re.sub(r"[^a-z0-9]+", "-", result["request"].lower()).strip("-") or "request"
+    folder = out / slug
+    folder.mkdir(parents=True, exist_ok=True)
+    brief = result["brief"]
+    heading = f"{result['hiring_request']['role']}, {result['metrics']['place']}"
+    (folder / "brief.json").write_text(json.dumps(brief, indent=2, ensure_ascii=False) + "\n")
+    (folder / "brief.md").write_text(render.to_markdown(brief, result["postings"], heading))
+
+    asked = [
+        f"- **Q:** {qa['question']}\n  **A:** {qa['answer']}" for qa in result["clarification_qa"]
+    ]
+    (folder / "questions.md").write_text(
+        f"# Questions asked\n\nRequest: {result['request']}\n\nCommand: `{command}`\n\n"
+        + "\n".join(asked or ["none"])
+        + "\n"
+    )
+    return folder
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Talent market brief for a hiring request.")
     parser.add_argument("request", nargs="*", help='e.g. "Data Analyst, Bangalore"')
     parser.add_argument("--target", type=int, default=100, help="relevant postings (min 30)")
     parser.add_argument("--max-searches", type=int, help="searches per round, to save calls")
     parser.add_argument("--max-calls", type=int, help="live Adzuna requests in this run")
+    parser.add_argument("--out", type=Path, default=Path("out"), help="folder for the brief files")
     return parser.parse_args(argv)
 
 
@@ -53,7 +77,9 @@ def main() -> None:
         questions = result["__interrupt__"][0].value["questions"]
         answers = [input(f"\n{question}\n> ") for question in questions]
         result = graph.invoke(Command(resume=answers), config)
-    print(json.dumps(result["brief"], indent=2, ensure_ascii=False))
+    folder = save_outputs(result, args.out, f"python cli.py {shlex.join(sys.argv[1:])}")
+    print("\n" + (folder / "brief.md").read_text())
+    print(f"Saved brief.json, brief.md and questions.md in {folder}/")
 
 
 if __name__ == "__main__":

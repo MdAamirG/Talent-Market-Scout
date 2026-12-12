@@ -43,6 +43,7 @@ scout/
   metrics.py      # pure functions: salary normalisation, skill canonicalisation, stats, confidence, outlook
   skills_aliases.py
   graph.py        # build_graph(checkpointer) -> compiled graph
+  insights.py     # pure: insight sentences, recommendations and outlook from the metrics
   render.py       # MarketBrief -> Markdown
 cli.py            # run in terminal, handles interrupts
 app.py            # Streamlit UI (Day 3)
