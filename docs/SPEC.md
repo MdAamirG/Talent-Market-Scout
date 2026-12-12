@@ -293,12 +293,13 @@ one-page WRITEUP.md; deployment on Monday.
 | Recording | Command settings | Calls |
 |---|---|---|
 | Clear: "Data Analyst, Bangalore" | `--target 100` | 2 |
-| Ambiguous: "Developer, Kochi" → "Rust developer" | `--max-searches 2 --max-calls 5` | 5 (2, 2, 1) |
+| Edge: "Developer, Kochi" → "Rust" (recorded 13 Dec) | `--max-searches 1 --max-calls 4` | 3 (1, 1, 1) |
+| Ambiguous: "Engineer, Texas" | `--max-searches 2 --max-calls 3` | up to 3 |
 | Demo: "Data Analyst, India" | `--target 250 --max-calls 1`, then `--max-calls 4` | 5 |
 
 - **Demo stop rule:** if the first call's total is under 250, stop and ask.
 - A sixth demo call needs approval.
-- The Kochi run also checks `location0`/`location1`.
+- `location0`/`location1` is not yet confirmed: the Kochi run's state search matched nothing.
 - On the first recording, measure and log the `title_only` relevance rate.
 
 ## 13. Risks and open items
