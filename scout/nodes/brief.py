@@ -55,7 +55,7 @@ def _write_prose(
     None means: use the template for that one.
     """
     summary = reason = None
-    for _ in range(2):
+    for attempt in range(2):
         try:
             messages = [("system", PROSE_SYSTEM), ("human", facts)]
             prose: Prose = llm.ask(llm.structured(Prose), messages, "write_brief", calls)
@@ -69,7 +69,9 @@ def _write_prose(
             reason = reason or prose.outlook_reason
         if summary and reason:
             return summary, reason
-        logger.warning("the model's prose did not match the metrics")
+        # Not a warning: rejecting wording that strays from the metrics is what the check is for.
+        then = "retrying" if attempt == 0 else "using the template"
+        logger.info("   prose check: a number or label didn't match the metrics, %s", then)
     if summary is None:
         notes.append("The summary did not match the metrics; a template was used.")
     if reason is None:
