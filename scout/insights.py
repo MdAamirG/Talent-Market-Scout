@@ -206,11 +206,13 @@ def common_title(postings: list[dict], role: str) -> str:
 
 
 def _outlook(
-    areas: Areas, headline: int | None, recent: float, top5: float | None, levels: dict, drops: int
+    areas: Areas, headline: int | None, recent: float, top5: float | None, drops: int
 ) -> dict:
     """The score, plus a plain reason used if the model's wording is unavailable."""
     _, base, wider = areas.pick(len)
-    senior = metrics.senior_share([levels.get(p["id"], "unstated") for p in base])
+    # Titles only, so the same postings always give the same score. The model's tags are
+    # reported beside pay but never scored.
+    senior = metrics.senior_share([relevance.title_seniority(p["title"]) for p in base])
     # Confidence comes from the postings the signals were computed from, as for every insight.
     outlook = metrics.hiring_outlook(headline, len(base), recent, top5, senior, drops=drops + wider)
     if not areas.everyone:
@@ -224,7 +226,7 @@ def _outlook(
     if top5 is not None:
         signals.append(f"the top five employers hold {round(100 * top5)}%")
     if senior is not None:
-        signals.append(f"{round(100 * senior)}% of those stating a level are senior")
+        signals.append(f"{round(100 * senior)}% of titles stating a level are senior")
     reason = f"Demand signals: {'; '.join(signals)}."
     if outlook["note"]:
         reason += f" Note: {outlook['note']}."
@@ -277,7 +279,7 @@ def build(state: dict) -> dict:
         "place": areas.place,
         "insights": insights,
         "recommendations": recommendations.model_dump(),
-        "outlook": _outlook(areas, headline, recent, top5, levels, drops),
+        "outlook": _outlook(areas, headline, recent, top5, drops),
         "notes": {
             "postings_in_place": len(areas.city),
             "postings_outside_place": len(postings) - len(areas.city),

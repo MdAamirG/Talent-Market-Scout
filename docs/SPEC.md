@@ -181,7 +181,7 @@ Downgrades add up and stop at Low. Keyword-fallback skills are always Low.
 | Headline count | under 100: 0; 100 to 499: 1; 500 or more: 2 |
 | Posted in the last 7 days | 40% or more: 1 |
 | Top 5 employers' share | under 25%: 1 |
-| Senior share, only if at least half state a level | 40% or more: 1 |
+| Senior share of titles stating a level (read in Python), only if at least half do | 40% or more: 1 |
 
 0 to 1 **Favourable**, 2 to 3 **Competitive**, 4 to 5 **Hard to fill**. Always one of the three.
 Under 10 relevant postings: tag Low, and the reason says the data is thin. With none: "Competitive",

@@ -399,3 +399,9 @@
 - **Options:** count it as a failure; give it its own status.
 - **Chosen:** the tool returns the status `budget`. It never counts towards the stop, and the run notes list it under "Not run, call limit reached".
 - **Trade-off:** after the limit is reached the model may still ask for searches, up to the round's cap, because a saved one can still answer.
+
+## The outlook reads seniority from job titles only
+- **Context:** on the recorded Data Analyst, Bangalore postings the model tagged 22 to 25 of 50 with a level. The senior share is scored only when at least half state one, so identical data came out Favourable in one run and Competitive in the next.
+- **Options:** keep the model's tags and document the instability; change the threshold; read seniority from the title in Python.
+- **Chosen:** the outlook scores only what the title says (senior, sr, lead; junior, jr), so the same postings always get the same label. The model still extracts seniority, which is reported beside pay as the level mix and is not scored.
+- **Trade-off:** a level stated only in the description is ignored, and few titles state one (16 of 50 here), so the senior signal will rarely score. It narrows "the LLM extracts seniority" to reporting.

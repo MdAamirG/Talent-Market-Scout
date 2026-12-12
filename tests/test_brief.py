@@ -1,11 +1,17 @@
 """Insights, the model's prose and the Markdown. No model and no network."""
 
+import json
+from pathlib import Path
+
 import pytest
 
-from scout import insights, llm
+from scout import insights, llm, metrics, recorder, relevance
 from scout.nodes.brief import write_brief
 from scout.render import to_markdown
 from scout.schemas import MarketBrief, Prose
+from scout.tools import to_posting
+
+SAMPLE = Path(__file__).parents[1] / "samples/clear_data-analyst_bangalore/brief.json"
 
 CAPTURED = "2026-12-12T10:00:00+00:00"
 
@@ -115,6 +121,21 @@ def test_outlook_confidence_comes_from_the_postings_behind_its_signals():
     assert result["outlook"]["confidence"] == found["recency"]["confidence"] == "Low"
 
 
+@pytest.mark.parametrize(
+    ("title", "level"),
+    [
+        ("Sr. Data Analyst", "senior"),
+        ("Data Analyst -Technical Lead", "senior"),
+        ("Junior Data Analyst", "junior"),
+        ("Data Analyst", "unstated"),
+        ("Lead Generation Executive", "unstated"),
+        ("Junior/Senior Data Analyst", "unstated"),
+    ],
+)
+def test_seniority_is_read_from_the_title(title, level):
+    assert relevance.title_seniority(title) == level
+
+
 def test_nearby_postings_do_not_count_as_widening():
     postings = [posting(n) for n in range(32)] + [posting(32, city="Mysore")]
     demand = by_dimension(insights.build(state(postings)))["demand"]
@@ -191,3 +212,43 @@ def test_markdown_links_five_postings_without_query_strings(monkeypatch):
     assert "utm_source" not in text
     assert "and 3 more in brief.json" in text
     assert "## Run notes" in text
+
+
+def recorded_bangalore() -> tuple[list[dict], int, str]:
+    """(relevant postings, headline count, capture time) from the clear sample's two searches."""
+    search = {
+        "title_only": "data analyst",
+        "where": "bangalore",
+        "country": "in",
+        "page": 1,
+        "max_days_old": 30,
+        "results_per_page": 50,
+    }
+    records = [
+        recorder.load("adzuna", search),
+        recorder.load("adzuna", search | {"title_only": "data analytics specialist"}),
+    ]
+    found = [to_posting(item).model_dump() for r in records for item in r["response"]["results"]]
+    wanted = ["Data Analyst", "Data Analytics Specialist"]
+    postings, _ = relevance.split_relevant(relevance.dedupe(found), wanted)
+    return postings, records[0]["response"]["count"], max(r["captured_at"] for r in records)
+
+
+def test_the_same_fixtures_give_the_same_outlook_twice():
+    """The model tagged 22 to 25 of these 50 with a level, either side of the half that scores."""
+    postings, headline, captured_at = recorded_bangalore()
+    outlooks = []
+    for tagged, scored_before in ((24, False), (25, True)):
+        levels = ["senior"] * tagged + ["unstated"] * (len(postings) - tagged)
+        assert (metrics.senior_share(levels) is not None) is scored_before  # the two runs differ
+        data = state(postings, headline_count=headline, captured_at=captured_at)
+        for record, level in zip(data["batch_results"], levels, strict=True):
+            record["seniority"] = level
+        outlooks.append(insights.build(data)["outlook"])
+
+    assert outlooks[0] == outlooks[1]
+    sample = json.loads(SAMPLE.read_text())["hiring_outlook"]
+    assert (outlooks[0]["label"], outlooks[0]["confidence"]) == (
+        sample["label"],
+        sample["confidence"],
+    )

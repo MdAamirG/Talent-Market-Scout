@@ -28,6 +28,18 @@ def title_words(title: str) -> set[str]:
     return {STEMS.get(word, word) for word in words if word not in SENIORITY_WORDS}
 
 
+def title_seniority(title: str) -> str:
+    """'senior', 'junior' or 'unstated', read from the title alone.
+
+    The outlook scores this and not the model's tags, which vary between runs on the same adverts.
+    """
+    senior = bool(re.search(r"\b(senior|sr|lead(?! gen))\b", title, re.IGNORECASE))
+    junior = bool(re.search(r"\b(junior|jr)\b", title, re.IGNORECASE))
+    if senior == junior:  # neither, or both ("Junior/Senior Analyst")
+        return "unstated"
+    return "senior" if senior else "junior"
+
+
 def is_relevant(title: str, wanted: list[str]) -> bool:
     """True if the title has every word of the role or of one title variant."""
     words = title_words(title)
