@@ -141,7 +141,9 @@ class Prose(BaseModel):
     """The only words in the brief that the model writes."""
 
     summary: str = Field(description="2 or 3 sentences for the recruiter")
-    outlook_reason: str = Field(description="1 or 2 sentences explaining the outlook label")
+    outlook_reason: str = Field(
+        description="The outlook reason given, reworded, keeping every '(n pt)' and all numbers"
+    )
 
 
 class ModelCall(BaseModel):

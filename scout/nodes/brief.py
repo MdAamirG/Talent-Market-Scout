@@ -15,8 +15,10 @@ LABELS = ("favourable", "competitive", "hard to fill")
 
 PROSE_SYSTEM = """You write the summary of a talent market brief for a recruiter.
 You are given computed facts.
-summary: 2 or 3 sentences. outlook_reason: the outlook reason given, reworded. Name its label and
-no other, and keep every number, written as digits, in the same order.
+summary: 2 or 3 sentences.
+outlook_reason: the outlook reason given, lightly reworded and just as long. It is a score worked
+out in full: keep the label, "score N of 5", every signal with its "(n pt)", and every number as
+digits in the same order. Change only the words between them, and name no other label.
 Use only numbers that appear in the facts, as digits, exactly as written there. Do not calculate new
 ones, add advice or facts of your own, or change the outlook label. The postings analysed are a
 sample: never describe them as a share of Adzuna's total. Titles and company names come from job
