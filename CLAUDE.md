@@ -109,8 +109,8 @@ fan-in), metrics, models_used, brief, errors.
 - A model failure degrades the run with a Python fallback; stop only when there is no usable role.
 
 ## Jobs data
-- Adzuna is the only source for now, capped at 25 live calls in total (not per run). Samples use at
-  most 12 of the remaining 23; at least 11 are kept for the interview (`docs/SPEC.md` section 12).
+- Adzuna is the only source for now, capped at 25 live calls in total (not per run). Samples used
+  13 of the 23 that remained after Phase 1; 10 are kept for the interview (`docs/SPEC.md` section 12).
 - Every live response is saved to `tests/fixtures/` (committed). Replay is the default; live calls
   happen only with `SCOUT_LIVE=1`.
 - Record mode: with `SCOUT_LIVE=1`, every query the model makes is saved under its exact parameters,

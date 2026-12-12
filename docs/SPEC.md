@@ -297,7 +297,7 @@ one-page WRITEUP.md; deployment on Monday.
 
 ## 12. Recording plan
 
-23 Adzuna calls remain. Samples use at most 12, leaving at least 11 for the interview. Record with
+23 Adzuna calls remained after Phase 1. The samples used 13, leaving 10 for the interview. Record with
 `SCOUT_CACHE=0`. Show the ledger after each recording and stop if a run goes over its share.
 
 | Recording | Command settings | Calls |
