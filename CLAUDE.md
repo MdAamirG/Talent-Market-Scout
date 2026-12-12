@@ -23,7 +23,7 @@ clever abstractions. Add short docstrings explaining *why*, not just *what*.
 ## Core design principle: LLM extracts, Python computes
 "Every number traces back to real postings" is 20% of the grade.
 - LLM jobs: assess clarity + write questions, draft search plan, choose tool calls, extract per-posting
-  skills/seniority (structured), write summary/reasons in prose.
+  skills/seniority (structured), write the summary in prose.
 - Python jobs: ALL counts, medians, IQR, % disclosing pay, top employers, recency, skill frequencies,
   confidence tags, hiring outlook label.
 - Every insight carries `n_postings` and `evidence_ids` (`Posting` IDs).
@@ -155,14 +155,14 @@ Full rules are in `docs/SPEC.md` section 6.
   and any skill insight.
 - Hiring outlook (deterministic points score, a demand-side heuristic since the API can't see supply):
   headline count, 7-day share, top-5 employer share, senior share. Always one of the three labels.
-  LLM only writes the reason.
+  Python writes the reason too.
 
 ## Brief schema (MarketBrief)
 summary (2–3 sentences), insights: list[Insight{text, dimension, area, confidence, n_postings,
 evidence_ids}], recommendations {job_title, salary_band, top_skills}, hiring_outlook {label:
 Favourable|Competitive|Hard to fill, reason, confidence}, run_notes (full list in `docs/SPEC.md`
 section 7, including `model_used` for every model call). Python writes the insight sentences and recommendations;
-the LLM writes the summary and outlook reason, and Python checks their numbers.
+Python also writes the outlook reason; the LLM writes the summary, and Python checks its numbers.
 
 ## Phases (work in this order; each ends with a working run)
 1. Skeleton: state, schemas, graph wiring, clarify interrupt + MemorySaver, Adzuna tool with one real

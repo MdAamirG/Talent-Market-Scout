@@ -1,6 +1,7 @@
 """Insights, the model's prose and the Markdown. No model and no network."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -194,9 +195,10 @@ def test_a_widened_search_that_never_ran_labels_nothing():
 @pytest.mark.parametrize(
     ("headline", "senior", "expected"),
     [
-        (459, 10, "459 postings match the main title (1 pt)"),
-        (600, 0, "too few titles state a level to score seniority (0 pt)"),
-        (None, 10, "the total match count is unavailable (0 pt)"),
+        (459, 10, "459 postings in 30 days (+1)"),
+        (1, 10, "1 posting in 30 days (+0)"),
+        (600, 0, "seniority not scored (too few titles state a level)"),
+        (None, 10, "posting count not scored (the total is unavailable)"),
     ],
 )
 def test_the_outlook_reason_spells_out_the_score(headline, senior, expected):
@@ -204,30 +206,23 @@ def test_the_outlook_reason_spells_out_the_score(headline, senior, expected):
     postings = [posting(n, title=title) for n, title in enumerate(titles)]
     outlook = insights.build(state(postings, headline_count=headline))["outlook"]
     assert expected in outlook["reason"]
-    assert outlook["reason"].startswith(f"{outlook['label']}: score {outlook['points']} of 5")
-    assert sum(outlook["breakdown"].values()) == outlook["points"]
-    assert outlook["reason"].count(" pt)") == 4
+    assert outlook["reason"].startswith(
+        f"Score {outlook['points']} of 5 (higher = harder to hire): "
+    )
+    assert sum(map(int, re.findall(r"\(\+(\d)\)", outlook["reason"]))) == outlook["points"]
 
 
-@pytest.mark.parametrize(
-    ("reworded", "kept"),
-    [
-        (lambda r: r.replace("match the main title", "carry the title"), True),
-        (lambda r: r.replace("Hard to fill", "Favourable"), False),  # wrong label
-        (lambda r: r + " The market is competitive.", False),  # a second label
-        (lambda r: r.replace("(2 pt)", "(1 pt)"), False),  # changed points
-        (lambda r: "Hard to fill: demand is strong, with 600 postings.", False),  # no score
-    ],
-)
-def test_a_reworded_reason_must_keep_the_label_and_the_numbers(monkeypatch, reworded, kept):
+def test_an_advert_without_employers_is_not_scored_on_them():
+    outlook = insights.build(state([posting(n, company=None) for n in range(10)]))["outlook"]
+    assert "employer spread not scored (no employer is named)" in outlook["reason"]
+
+
+def test_the_model_cannot_change_the_outlook_reason(monkeypatch):
     data = state([posting(n) for n in range(40)])
     data["metrics"] = insights.build(data)
-    template = data["metrics"]["outlook"]["reason"]
-    writer = Writer("Fine.", "Fine.", reason=reworded(template))
-    monkeypatch.setattr(llm, "structured", lambda schema: writer)
+    monkeypatch.setattr(llm, "structured", lambda schema: Writer("Hiring looks easy."))
     brief = write_brief(data)["brief"]
-    assert brief["hiring_outlook"]["reason"] == (reworded(template) if kept else template)
-    assert brief["summary"] == "Fine."  # a bad reason does not throw the summary away
+    assert brief["hiring_outlook"]["reason"] == data["metrics"]["outlook"]["reason"]
 
 
 def test_no_postings_gives_a_brief_that_says_so(monkeypatch):
@@ -243,17 +238,15 @@ def test_no_postings_gives_a_brief_that_says_so(monkeypatch):
 
 
 class Writer:
-    """Writes the queued summaries, and repeats the outlook reason unless given another."""
+    """A model that writes the queued summaries."""
 
-    def __init__(self, *summaries, reason: str = ""):
+    def __init__(self, *summaries):
         self.summaries = list(summaries)
-        self.reason = reason
         self.calls = 0
 
-    def invoke(self, messages, config=None):
+    def invoke(self, _messages, config=None):
         self.calls += 1
-        given = messages[-1][1].split("Outlook reason to reword: ")[1]
-        return Prose(summary=self.summaries.pop(0), outlook_reason=self.reason or given)
+        return Prose(summary=self.summaries.pop(0))
 
 
 @pytest.mark.parametrize(
@@ -289,7 +282,7 @@ def test_summary_falls_back_to_a_template_when_every_model_fails(monkeypatch):
     data["metrics"] = insights.build(data)
     brief = write_brief(data)["brief"]
     assert brief["summary"].startswith("40 relevant postings were analysed")
-    assert "score 4 of 5" in brief["hiring_outlook"]["reason"]
+    assert brief["hiring_outlook"]["reason"].startswith("Score 4 of 5")
     assert "TimeoutError" in brief["run_notes"]["fallbacks"][0]
     assert "secret detail" not in str(brief)
 

@@ -229,7 +229,7 @@ def _share(value: float) -> str:
 def _outlook(
     areas: Areas, headline: int | None, recent: float, top5: float | None, drops: int
 ) -> dict:
-    """The score, plus a reason that spells it out: the model may only reword that."""
+    """The score and its reason. Python writes both, so they cannot disagree."""
     _, base, wider = areas.pick(len)
     # Titles only, so the same postings always give the same score. The model's tags are
     # reported beside pay but never scored.
@@ -238,24 +238,20 @@ def _outlook(
     outlook = metrics.hiring_outlook(headline, len(base), recent, top5, senior, drops=drops + wider)
     if not areas.everyone:
         return outlook | {"reason": outlook["note"]}
-    signals = {
-        "headline": f"{headline:,} postings match the main title"
-        if headline is not None
-        else "the total match count is unavailable",
-        "recent": f"{_share(recent)} were posted in the last 7 days",
-        "top5": f"the top 5 employers hold {_share(top5)}"
-        if top5 is not None
-        else "no employer is named",
-        "senior": f"{_share(senior)} of titles stating a level are senior"
-        if senior is not None
-        else "too few titles state a level to score seniority",
-    }
     points = outlook["breakdown"]
-    listed = ", ".join(f"{text} ({points[name]} pt)" for name, text in signals.items())
-    reason = (
-        f"{outlook['label']}: score {outlook['points']} of 5, where more points mean harder "
-        f"hiring. {listed}."
-    )
+    signals = [
+        f"{headline:,} posting{'' if headline == 1 else 's'} in 30 days (+{points['headline']})"
+        if headline is not None
+        else "posting count not scored (the total is unavailable)",
+        f"{_share(recent)} posted in the last 7 days (+{points['recent']})",
+        f"top 5 employers hold {_share(top5)} (+{points['top5']})"
+        if top5 is not None
+        else "employer spread not scored (no employer is named)",
+        f"{_share(senior)} of titles stating a level are senior (+{points['senior']})"
+        if senior is not None
+        else "seniority not scored (too few titles state a level)",
+    ]
+    reason = f"Score {outlook['points']} of 5 (higher = harder to hire): {', '.join(signals)}."
     if outlook["note"]:
         reason += f" Note: {outlook['note']}."
     return outlook | {"reason": reason}

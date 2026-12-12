@@ -101,7 +101,7 @@ def use_script(
         SearchPlan: Script(plan),
         Broadening: Script(*broadenings, default=Broadening(extra_titles=[])),
         BatchResult: extractor,
-        Prose: Script(default=Prose(summary="A summary.", outlook_reason="A reason.")),
+        Prose: Script(default=Prose(summary="A summary.")),
     }
     agent = Script(*agent_turns, default=done())
     monkeypatch.setattr(llm, "structured", lambda schema: structured[schema])

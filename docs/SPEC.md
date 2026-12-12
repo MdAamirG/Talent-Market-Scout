@@ -201,7 +201,8 @@ Downgrades add up and stop at Low. Keyword-fallback skills are always Low.
 | Senior share of titles stating a level (read in Python), only if at least half do | 40% or more: 1 |
 
 0 to 1 **Favourable**, 2 to 3 **Competitive**, 4 to 5 **Hard to fill**. Always one of the three.
-The reason lists the total, then each signal with its value and points.
+Python writes the reason: the total, then each signal with its value and points, or "not scored"
+and why. The model has no part in it.
 Under 10 relevant postings: tag Low, and the reason says the data is thin. With none: "Competitive",
 Low, "no postings retrieved; outlook not assessable".
 
@@ -217,12 +218,9 @@ Low, "no postings retrieved; outlook not assessable".
 `n_postings` equals the number of `evidence_ids`.
 
 - Python writes each insight sentence from a template and picks the recommendations.
-- The model writes only `summary` (2 to 3 sentences) and the outlook reason, through
-  `with_structured_output`. Python checks every number in that prose against preformatted metric
-  strings. On a mismatch, retry once, then use a template sentence. No postings: no model call.
-- The outlook reason is the score written out. The model may reword it, but it must name the computed
-  label and no other, with the same numbers in the same order. A summary naming another label is
-  rejected too. Each falls back to its template on its own.
+- The model writes only `summary` (2 to 3 sentences), through `with_structured_output`. Python
+  checks every number in it against preformatted metric strings, and rejects one naming another
+  outlook label. On a mismatch, retry once, then use a template sentence. No postings: no model call.
 - `render.py` produces Markdown with a confidence tag per insight and the first 5 evidence links, URL
   query strings removed. The JSON keeps every ID.
 

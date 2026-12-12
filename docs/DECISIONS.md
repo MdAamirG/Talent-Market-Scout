@@ -454,3 +454,9 @@
 - **Options:** keep the new wording; edit `questions.md` by hand; cache the model's answers; give the replay the recorded clarification.
 - **Chosen:** `--answers-from <brief.json>` seeds the questions, answers, assumptions and request reading. The run notes now record that reading (`hiring_request`). `assess_clarity` calls no model, and `questions.md` says the brief was regenerated.
 - **Trade-off:** a seeded run does not pause, so it shows the recorded exchange and does not exercise the interrupt.
+
+## Python writes the outlook reason
+- **Context:** this replaces "The outlook reason is the score written out". The check could verify the model's label and numbers, not whether the sentence read well: the Send demo passed with "The 459 matching postings add (1 pt)".
+- **Options:** tighten the prompt again; template only.
+- **Chosen:** template only, worded to be read: "Score 3 of 5 (higher = harder to hire): 459 postings in 30 days (+1), ...". The model writes just the summary.
+- **Trade-off:** every reason has the same shape.
