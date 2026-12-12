@@ -1,5 +1,5 @@
 {
-  "summary": "This brief analyses 90 relevant Software Engineer postings within 30 km of Austin out of 459 total. The median disclosed annual pay is $156,100, with top hiring companies including Elastic and Oracle Corporation. Key skills frequently named include Linux, Java, and Python.",
+  "summary": "This brief analyses 90 relevant Software Engineer postings within 30 km of Austin out of 459 total. The median disclosed annual pay is $156,100, with Elastic leading top advertisers. Key skills requested include Linux, C/C++, Java, Python, and TypeScript.",
   "insights": [
     {
       "dimension": "demand",
@@ -125,7 +125,7 @@
     },
     {
       "dimension": "skills",
-      "text": "Skills named most within 30 km of Austin: Linux (named in at least 6 of 90), Java (named in at least 5 of 90), Python (named in at least 5 of 90), C/C++ (named in at least 4 of 90), TypeScript (named in at least 4 of 90). Adzuna cuts descriptions short, so real shares are likely higher.",
+      "text": "Skills named most within 30 km of Austin: Linux (named in at least 6 of 90), C/C++ (named in at least 5 of 90), Java (named in at least 5 of 90), Python (named in at least 5 of 90), TypeScript (named in at least 4 of 90). Adzuna cuts descriptions short, so real shares are likely higher.",
       "area": "within 30 km of Austin",
       "confidence": "Low",
       "n_postings": 26,
@@ -367,9 +367,9 @@
     },
     "top_skills": [
       "Linux",
+      "C/C++",
       "Java",
       "Python",
-      "C/C++",
       "TypeScript"
     ]
   },
@@ -380,14 +380,20 @@
   },
   "run_notes": {
     "questions_asked": [
-      "What kind of engineer are you looking to hire?",
-      "Do you have a specific city in Texas in mind?"
+      "What kind of engineer are you looking for (e.g., Software, Mechanical, Civil)?",
+      "Is there a specific city in Texas you want to focus on?"
     ],
     "answers_given": [
       "Software engineer",
       "Austin"
     ],
     "assumptions": [],
+    "hiring_request": {
+      "role": "Software Engineer",
+      "location": "Austin",
+      "country_code": "us",
+      "seniority": null
+    },
     "search_area": "within 30 km of Austin",
     "postings_analysed": 90,
     "target_n": 100,
@@ -433,14 +439,6 @@
     "errors": [],
     "fallbacks": [],
     "model_used": [
-      {
-        "node": "assess_clarity",
-        "model": "gemini-3.5-flash-lite"
-      },
-      {
-        "node": "assess_clarity",
-        "model": "gemini-3.5-flash-lite"
-      },
       {
         "node": "plan_search",
         "model": "gemini-3.5-flash-lite"

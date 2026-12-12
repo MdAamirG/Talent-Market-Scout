@@ -78,6 +78,9 @@ def _without_model(state: ScoutState, error: Exception) -> dict:
 @logged
 def assess_clarity(state: ScoutState) -> dict:
     """Parse the request with the model. Python, not the model, enforces the round limit."""
+    if recorded := state.get("recorded_clarification"):
+        # Asking the model again words the questions differently from what the recruiter saw.
+        return recorded | {"pending_questions": [], "stop_reason": ""}
     last_round = state["clarify_rounds"] >= MAX_CLARIFY_ROUNDS
     history = "\n".join(
         f"Q: {qa['question']}\nA: {qa['answer']}" for qa in state["clarification_qa"]

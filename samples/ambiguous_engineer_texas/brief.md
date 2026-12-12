@@ -1,6 +1,6 @@
 # Talent market brief: Software Engineer, within 30 km of Austin
 
-This brief analyses 90 relevant Software Engineer postings within 30 km of Austin out of 459 total. The median disclosed annual pay is $156,100, with top hiring companies including Elastic and Oracle Corporation. Key skills frequently named include Linux, Java, and Python.
+This brief analyses 90 relevant Software Engineer postings within 30 km of Austin out of 459 total. The median disclosed annual pay is $156,100, with Elastic leading top advertisers. Key skills requested include Linux, C/C++, Java, Python, and TypeScript.
 
 ## Hiring outlook: Competitive (High confidence)
 
@@ -10,7 +10,7 @@ Competitive: score 2 of 5, where more points mean harder hiring. 459 postings ma
 
 - **Job title:** Software Engineer
 - **Salary band (within 30 km of Austin):** $126,375 to $187,250 a year
-- **Top skills:** Linux, Java, Python, C/C++, TypeScript
+- **Top skills:** Linux, C/C++, Java, Python, TypeScript
 
 ## Insights
 
@@ -32,7 +32,7 @@ Evidence: [5996272974](https://www.adzuna.com/land/ad/5996272974), [5996272946](
 
 ### Skills
 
-Skills named most within 30 km of Austin: Linux (named in at least 6 of 90), Java (named in at least 5 of 90), Python (named in at least 5 of 90), C/C++ (named in at least 4 of 90), TypeScript (named in at least 4 of 90). Adzuna cuts descriptions short, so real shares are likely higher.
+Skills named most within 30 km of Austin: Linux (named in at least 6 of 90), C/C++ (named in at least 5 of 90), Java (named in at least 5 of 90), Python (named in at least 5 of 90), TypeScript (named in at least 4 of 90). Adzuna cuts descriptions short, so real shares are likely higher.
 
 *Low confidence · 26 postings · within 30 km of Austin*
 
@@ -64,8 +64,8 @@ Evidence: [5996272974](https://www.adzuna.com/land/ad/5996272974), [5996272946](
 - Pay rules used: annual × 14; unreadable: 0; outliers removed: 0
 - Postings naming a skill: 26; claimed skills rejected: 0
 - Total for 'Software Engineer' within 30 km of Austin, 30 days: 459
-- Asked: What kind of engineer are you looking to hire? Answered: Software engineer
-- Asked: Do you have a specific city in Texas in mind? Answered: Austin
+- Asked: What kind of engineer are you looking for (e.g., Software, Mechanical, Civil)? Answered: Software engineer
+- Asked: Is there a specific city in Texas you want to focus on? Answered: Austin
 - Search: title_only='Software Engineer', where='Austin', distance=30, country='us', page=1, max_days_old=30
 - Search: title_only='Software Engineer', where='Austin', distance=30, country='us', page=2, max_days_old=30
-- model_used gemini-3.5-flash-lite: assess_clarity × 2, plan_search, fetch_agent × 2, analyse_batch × 2, write_brief
+- model_used gemini-3.5-flash-lite: plan_search, fetch_agent × 2, analyse_batch × 2, write_brief

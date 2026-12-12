@@ -122,6 +122,7 @@ def write_brief(state: ScoutState) -> dict:
             confidence=outlook["confidence"],
         ),
         run_notes=RunNotes(
+            hiring_request=state["hiring_request"],
             questions_asked=[qa["question"] for qa in state["clarification_qa"]],
             answers_given=[qa["answer"] for qa in state["clarification_qa"]],
             assumptions=state["assumptions"],

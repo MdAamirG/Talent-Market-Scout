@@ -14,6 +14,8 @@ from langgraph.graph.message import add_messages
 class ScoutState(TypedDict, total=False):
     request: str  # the hiring request exactly as typed
     hiring_request: dict  # HiringRequest: role, location, country_code, seniority
+    # A live run's questions, answers and reading of the request, given to a replay of that run.
+    recorded_clarification: dict
     pending_questions: list[str]  # what ask_user will show; empty once the request is clear
     clarification_qa: list[dict]  # [{question, answer}] across all rounds
     clarify_rounds: int  # pauses so far, at most 2

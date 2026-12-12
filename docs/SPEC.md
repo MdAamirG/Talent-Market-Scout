@@ -109,6 +109,9 @@ role and place. A miss returns the saved list and is recorded. There is no fuzzy
 Because Python sets the place on every search, `plan_search` settles its text once: a country name
 becomes country-wide, and in replay mode a saved spelling of the same city (city alias map) wins.
 
+`--answers-from <brief.json>` gives a run the questions, answers, assumptions and request reading of
+an earlier one. `assess_clarity` then calls no model and does not pause.
+
 ## 4. Dedupe, relevance and location
 
 - Dedupe by (`source`, `id`), then (title, company, city). The first occurrence wins.
@@ -302,10 +305,9 @@ one-page WRITEUP.md; deployment on Monday.
 | Clear: "Data Analyst, Bangalore" | `--target 100` | 2 |
 | Edge: "Developer, Kochi" → "Rust" (recorded 13 Dec) | `--max-searches 1 --max-calls 4` | 3 (1, 1, 1) |
 | Ambiguous: "Engineer, Texas" | `--max-searches 2 --max-calls 3` | up to 3 |
-| Demo: "Data Analyst, India" | `--target 250 --max-calls 1`, then `--max-calls 4` | 5 |
+| Send demo: "Software Engineer, Austin" (reuses the saved pages 1 and 2) | `--target 250 --max-searches 5 --max-calls 3` | 3 (pages 3 to 5) |
 
-- **Demo stop rule:** if the first call's total is under 250, stop and ask.
-- A sixth demo call needs approval.
+- A fourth demo call needs approval.
 - `location0`/`location1` is not yet confirmed: the Kochi run's state search matched nothing.
 - On the first recording, measure and log the `title_only` relevance rate.
 

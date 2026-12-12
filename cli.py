@@ -37,12 +37,35 @@ def save_outputs(result: dict, out: Path, command: str) -> Path:
     asked = [
         f"- **Q:** {qa['question']}\n  **A:** {qa['answer']}" for qa in result["clarification_qa"]
     ]
-    (folder / "questions.md").write_text(
-        f"# Questions asked\n\nRequest: {result['request']}\n\nCommand: `{command}`\n\n"
-        + "\n".join(asked or ["none"])
-        + "\n"
-    )
+    header = f"# Questions asked\n\nRequest: {result['request']}\n\nCommand: `{command}`\n\n"
+    if result.get("recorded_clarification"):
+        header += (
+            "Regenerated from saved job responses; the questions and answers are those of the "
+            "live run.\n\n"
+        )
+    (folder / "questions.md").write_text(header + "\n".join(asked or ["none"]) + "\n")
     return folder
+
+
+def recorded_clarification(brief: Path) -> dict:
+    """What an earlier run asked and was told, read from its brief.json."""
+    notes = json.loads(brief.read_text())["run_notes"]
+    pairs = zip(notes["questions_asked"], notes["answers_given"], strict=True)
+    return {
+        "hiring_request": notes["hiring_request"],
+        "assumptions": notes["assumptions"],
+        "clarification_qa": [{"question": q, "answer": a} for q, a in pairs],
+        "clarify_rounds": 1,
+    }
+
+
+def typed_command(argv: list[str]) -> str:
+    """The command as first run: without --answers-from, which only a regeneration adds."""
+    kept = list(argv)
+    if "--answers-from" in kept:
+        at = kept.index("--answers-from")
+        del kept[at : at + 2]
+    return f"python cli.py {shlex.join(kept)}"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -52,6 +75,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-searches", type=int, help="searches per round, to save calls")
     parser.add_argument("--max-calls", type=int, help="live Adzuna requests in this run")
     parser.add_argument("--out", type=Path, default=Path("out"), help="folder for the brief files")
+    parser.add_argument(
+        "--answers-from",
+        type=Path,
+        metavar="BRIEF_JSON",
+        help="reuse the questions and answers of an earlier run instead of asking",
+    )
     return parser.parse_args(argv)
 
 
@@ -75,6 +104,8 @@ def main() -> None:
         "recursion_limit": recursion_limit(args.target, args.max_searches),
     }
     start = {"request": request, "target_n": args.target, "max_searches": args.max_searches}
+    if args.answers_from:
+        start["recorded_clarification"] = recorded_clarification(args.answers_from)
     result = graph.invoke(start, config)
     while "__interrupt__" in result:
         questions = result["__interrupt__"][0].value["questions"]
@@ -82,7 +113,7 @@ def main() -> None:
         result = graph.invoke(Command(resume=answers), config)
     if result.get("stop_reason"):
         sys.exit(result["stop_reason"])
-    folder = save_outputs(result, args.out, f"python cli.py {shlex.join(sys.argv[1:])}")
+    folder = save_outputs(result, args.out, typed_command(sys.argv[1:]))
     print("\n" + (folder / "brief.md").read_text())
     print(f"Saved brief.json, brief.md and questions.md in {folder}/")
 

@@ -448,3 +448,9 @@
 - **Options:** template only; check the model's label; also check its numbers against the score.
 - **Chosen:** Python writes each signal with its value and points, and the total. The model may reword it, but it is kept only if it names that label and no other and has the same numbers in the same order.
 - **Trade-off:** the wording stays close to the template, and a harmless reordering is rejected.
+
+## A regenerated sample reuses the live run's questions
+- **Context:** regenerating the Texas brief from saved responses asked the model to clarify again, and it worded the questions differently from those the recruiter saw.
+- **Options:** keep the new wording; edit `questions.md` by hand; cache the model's answers; give the replay the recorded clarification.
+- **Chosen:** `--answers-from <brief.json>` seeds the questions, answers, assumptions and request reading. The run notes now record that reading (`hiring_request`). `assess_clarity` calls no model, and `questions.md` says the brief was regenerated.
+- **Trade-off:** a seeded run does not pause, so it shows the recorded exchange and does not exercise the interrupt.

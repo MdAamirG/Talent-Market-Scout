@@ -24,7 +24,8 @@ them (25 in total, counted in `tests/fixtures/call_ledger.json`).
 
 The brief is saved as `brief.json`, `brief.md` and `questions.md` under `out/<request>/`. Options:
 `--target` (relevant postings to aim for, default 100), `--max-searches` (per round), `--max-calls`
-(live Adzuna requests in this run) and `--out`.
+(live Adzuna requests in this run), `--out` and `--answers-from <brief.json>` (reuse the questions and
+answers of an earlier run instead of asking again, when regenerating its brief from saved responses).
 
 The example replays the two searches recorded for
 [samples/clear_data-analyst_bangalore/](samples/clear_data-analyst_bangalore/); `--max-searches 2` keeps
@@ -37,7 +38,7 @@ Each folder holds `brief.json`, `brief.md` and `questions.md` (the questions ask
   pause.
 - [samples/ambiguous_engineer_texas/](samples/ambiguous_engineer_texas/): "Engineer, Texas" pauses to ask
   what kind of engineer and which city. Recorded live, then regenerated from those saved responses after
-  two fixes, so `questions.md` shows the questions as worded on the replay.
+  two fixes, with `--answers-from`, so `questions.md` shows what was asked and answered live.
 - [samples/edge_niche_rust_kochi/](samples/edge_niche_rust_kochi/): an edge case. "Developer, Kochi"
   pauses to ask what kind, finds nothing, broadens twice (90 days, then all of Kerala) and ends with a
   "no data" brief. It was recorded before two fixes and shows both bugs: "Senior" went into the search

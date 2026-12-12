@@ -159,6 +159,7 @@ class RunNotes(BaseModel):
     questions_asked: list[str]
     answers_given: list[str]
     assumptions: list[str]
+    hiring_request: HiringRequest  # how the request was understood
     search_area: str  # what the first search covered, e.g. "within 30 km of Bangalore"
     postings_analysed: int
     target_n: int
