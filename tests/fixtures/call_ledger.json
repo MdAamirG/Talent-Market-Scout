@@ -72,5 +72,45 @@
    "title_only": "data analyst",
    "where": "bangalore"
   }
+ },
+ {
+  "at": "2026-12-12T19:39:45+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "in",
+   "distance": 30,
+   "max_days_old": 30,
+   "page": 1,
+   "results_per_page": 50,
+   "title_only": "senior rust developer",
+   "where": "kochi"
+  }
+ },
+ {
+  "at": "2026-12-12T19:39:56+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "in",
+   "distance": 30,
+   "max_days_old": 90,
+   "page": 1,
+   "results_per_page": 50,
+   "title_only": "senior rust developer",
+   "where": "kochi"
+  }
+ },
+ {
+  "at": "2026-12-12T19:40:06+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "in",
+   "location0": "india",
+   "location1": "kerala",
+   "max_days_old": 90,
+   "page": 1,
+   "results_per_page": 50,
+   "title_only": "senior rust developer",
+   "where": ""
+  }
  }
 ]

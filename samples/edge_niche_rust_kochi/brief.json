@@ -1,0 +1,120 @@
+{
+  "summary": "No data: no relevant postings were retrieved for Senior Rust Developer within 30 km of Kochi.",
+  "insights": [],
+  "recommendations": {
+    "job_title": "Senior Rust Developer",
+    "salary_band": {
+      "area": "within 30 km of Kochi",
+      "p25": null,
+      "p75": null,
+      "text": "not enough disclosed pay to recommend a band: no postings retrieved"
+    },
+    "top_skills": []
+  },
+  "hiring_outlook": {
+    "label": "Competitive",
+    "reason": "no postings retrieved; outlook not assessable",
+    "confidence": "Low"
+  },
+  "run_notes": {
+    "questions_asked": [
+      "What kind of developer are you looking for (e.g., Frontend, Backend, Full Stack)?",
+      "What level of seniority (e.g., Junior, Senior) do you prefer?"
+    ],
+    "answers_given": [
+      "Rust",
+      "Senior"
+    ],
+    "assumptions": [
+      "Assumed India (in) as the country code for Kochi"
+    ],
+    "search_area": "within 30 km of Kochi",
+    "postings_analysed": 0,
+    "target_n": 100,
+    "headline_count": 0,
+    "total_counts": [
+      {
+        "title": "Senior Rust Developer",
+        "area": "within 30 km of Kochi",
+        "max_days_old": 30,
+        "count": 0,
+        "filtered": false
+      },
+      {
+        "title": "Senior Rust Developer",
+        "area": "within 30 km of Kochi",
+        "max_days_old": 90,
+        "count": 0,
+        "filtered": false
+      },
+      {
+        "title": "Senior Rust Developer",
+        "area": "Kerala",
+        "max_days_old": 90,
+        "count": 0,
+        "filtered": false
+      }
+    ],
+    "fetch_attempts": 3,
+    "widenings": [
+      "Retry 1: added titles Rust Developer, Rust Engineer; posting age 30 -> 90 days.",
+      "Retry 2: added titles Senior Rust Programmer, Rust Software Engineer; widened Kochi to Kerala."
+    ],
+    "excluded_count": 0,
+    "excluded_titles": [],
+    "postings_in_place": 0,
+    "postings_outside_place": 0,
+    "location_unclear": 0,
+    "pay_rules": {},
+    "pay_unreadable": 0,
+    "outliers_removed": 0,
+    "pay_note": "Pay is thin: only 0 posting(s) disclose a usable salary.",
+    "postings_naming_skill": 0,
+    "skills_rejected": 0,
+    "keyword_fallback_postings": 0,
+    "postings_without_extraction": 0,
+    "searches": [
+      "title_only='Senior Rust Developer', where='Kochi', distance=30, country='in', page=1, max_days_old=30",
+      "title_only='Senior Rust Developer', where='Kochi', distance=30, country='in', page=1, max_days_old=90",
+      "title_only='Senior Rust Developer', where='', location0='India', location1='Kerala', country='in', page=1, max_days_old=90"
+    ],
+    "replay_misses": [],
+    "searches_not_run": [],
+    "errors": [],
+    "fallbacks": [],
+    "model_used": [
+      {
+        "node": "assess_clarity",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "node": "assess_clarity",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "node": "plan_search",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "node": "fetch_agent",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "node": "broaden_plan",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "node": "fetch_agent",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "node": "broaden_plan",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "node": "fetch_agent",
+        "model": "gemini-3.5-flash-lite"
+      }
+    ]
+  }
+}

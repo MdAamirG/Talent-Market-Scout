@@ -30,6 +30,17 @@ The example replays the two searches recorded for
 [samples/clear_data-analyst_bangalore/](samples/clear_data-analyst_bangalore/); `--max-searches 2` keeps
 the model to that many. The model still chooses them, so a run can ask for one that was not saved.
 
+## Samples
+Each folder holds `brief.json`, `brief.md` and `questions.md` (the questions asked and the answers).
+
+- [samples/clear_data-analyst_bangalore/](samples/clear_data-analyst_bangalore/): a clear request, so no
+  pause.
+- [samples/edge_niche_rust_kochi/](samples/edge_niche_rust_kochi/): an edge case. "Developer, Kochi"
+  pauses to ask what kind, finds nothing, broadens twice (90 days, then all of Kerala) and ends with a
+  "no data" brief. It was recorded before two fixes and shows both bugs: "Senior" went into the search
+  title, and the same title was searched in all three rounds. The current code searches "Rust
+  Developer", so this run does not replay.
+
 ## Graph
 Generated from the compiled graph; after changing the graph, run
 `python scripts/update_graph_diagram.py`. Solid arrows always run; dotted arrows are conditional.

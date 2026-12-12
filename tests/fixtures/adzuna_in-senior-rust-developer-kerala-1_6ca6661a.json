@@ -1,0 +1,19 @@
+{
+ "source": "adzuna",
+ "captured_at": "2026-12-12T19:40:07+00:00",
+ "params": {
+  "country": "in",
+  "location0": "india",
+  "location1": "kerala",
+  "max_days_old": 90,
+  "page": 1,
+  "results_per_page": 50,
+  "title_only": "senior rust developer",
+  "where": ""
+ },
+ "response": {
+  "results": [],
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 0
+ }
+}
