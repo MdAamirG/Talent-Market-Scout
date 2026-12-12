@@ -29,10 +29,9 @@ def save_outputs(result: dict, out: Path, command: str) -> Path:
     slug = re.sub(r"[^a-z0-9]+", "-", result["request"].lower()).strip("-") or "request"
     folder = out / slug
     folder.mkdir(parents=True, exist_ok=True)
-    brief = result["brief"]
-    heading = f"{result['hiring_request']['role']}, {result['metrics']['place']}"
-    (folder / "brief.json").write_text(json.dumps(brief, indent=2, ensure_ascii=False) + "\n")
-    (folder / "brief.md").write_text(render.to_markdown(brief, result["postings"], heading))
+    brief_json, brief_md = render.files(result)
+    (folder / "brief.json").write_text(brief_json)
+    (folder / "brief.md").write_text(brief_md)
 
     asked = [
         f"- **Q:** {qa['question']}\n  **A:** {qa['answer']}" for qa in result["clarification_qa"]

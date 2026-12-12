@@ -1,5 +1,6 @@
 """Turn a MarketBrief (as a dict) into Markdown for people to read."""
 
+import json
 from collections import Counter
 
 from scout.relevance import in_area
@@ -112,3 +113,13 @@ def to_markdown(brief: dict, postings: list[dict], heading: str) -> str:
         lines += ["No data.", ""]
     lines += ["## Run notes", "", *_run_notes(brief["run_notes"]), ""]
     return "\n".join(lines)
+
+
+def files(result: dict) -> tuple[str, str]:
+    """(brief.json, brief.md) for a finished run: one text for the CLI and the web downloads."""
+    brief = result["brief"]
+    heading = f"{result['hiring_request']['role']}, {result['metrics']['place']}"
+    return (
+        json.dumps(brief, indent=2, ensure_ascii=False) + "\n",
+        to_markdown(brief, result["postings"], heading),
+    )

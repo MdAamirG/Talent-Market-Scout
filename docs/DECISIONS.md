@@ -460,3 +460,9 @@
 - **Options:** tighten the prompt again; template only.
 - **Chosen:** template only, worded to be read: "Score 3 of 5 (higher = harder to hire): 459 postings in 30 days (+1), ...". The model writes just the summary.
 - **Trade-off:** every reason has the same shape.
+
+## The web app keeps only the run's thread_id between reruns
+- **Context:** Streamlit runs the whole script again after every click.
+- **Options:** run the graph on each rerun; keep the graph's state in the session; keep the graph and `MemorySaver` cached and only the `thread_id` in the session.
+- **Chosen:** the last. The graph runs only when a form is submitted, and a pause is read from the checkpointer. Recorded requests carry the settings they were recorded with, or replay would miss. A live run from the page may send at most 4 requests.
+- **Trade-off:** restarting the server forgets paused runs, and the live cap is shared by everyone using one server.
