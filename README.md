@@ -16,7 +16,7 @@ cp .env.example .env   # add GOOGLE_API_KEY
 
 ## Run
 ```bash
-python cli.py "Data Analyst, Bangalore"
+python cli.py "Data Analyst, Bangalore" --max-searches 2
 ```
 By default job data is replayed from `tests/fixtures/`, so no Adzuna keys are needed. Only saved searches
 can be answered; anything else is reported as a miss. `SCOUT_LIVE=1` makes real Adzuna calls and records
@@ -26,8 +26,9 @@ The brief is saved as `brief.json`, `brief.md` and `questions.md` under `out/<re
 `--target` (relevant postings to aim for, default 100), `--max-searches` (per round), `--max-calls`
 (live Adzuna requests in this run) and `--out`.
 
-The two responses saved so far were recorded with an older search parameter, so the example above
-currently reports "no data". Recording it again is tracked in issue #11.
+The example replays the two searches recorded for
+[samples/clear_data-analyst_bangalore/](samples/clear_data-analyst_bangalore/); `--max-searches 2` keeps
+the model to that many. The model still chooses them, so a run can ask for one that was not saved.
 
 ## Graph
 Generated from the compiled graph; after changing the graph, run
