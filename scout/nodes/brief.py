@@ -30,13 +30,12 @@ def _numbers(text: str) -> set[str]:
     return {number.replace(",", "") for number in NUMBER.findall(text)}
 
 
-def _write_prose(facts: str, errors: list[str]) -> Prose | None:
+def _write_prose(facts: str, errors: list[str], calls: list[dict]) -> Prose | None:
     """Ask the model, and check its numbers. None means: use the template instead."""
     for _ in range(2):
         try:
-            prose: Prose = llm.structured(Prose).invoke(
-                [("system", PROSE_SYSTEM), ("human", facts)]
-            )
+            messages = [("system", PROSE_SYSTEM), ("human", facts)]
+            prose: Prose = llm.ask(llm.structured(Prose), messages, "write_brief", calls)
         except Exception as error:  # every model failed: the brief must still be produced
             errors.append(f"Summary writing failed ({type(error).__name__}); a template was used.")
             return None
@@ -76,7 +75,10 @@ def write_brief(state: ScoutState) -> dict:
     """Assemble the brief. No data is a valid result and needs no model call."""
     computed = state["metrics"]
     errors = list(state.get("errors", []))
-    prose = _write_prose(_facts(state, computed), errors) if state["postings"] else None
+    calls: list[dict] = []
+    prose = None
+    if state["postings"]:
+        prose = _write_prose(_facts(state, computed), errors, calls)
     outlook = computed["outlook"]
     brief = MarketBrief(
         summary=prose.summary if prose else _template_summary(state, computed),
@@ -105,7 +107,8 @@ def write_brief(state: ScoutState) -> dict:
             searches=state.get("searches", []),
             replay_misses=state.get("replay_misses", []),
             errors=errors,
+            model_used=state.get("models_used", []) + calls,
             **computed["notes"],
         ),
     )
-    return {"brief": brief.model_dump()}
+    return {"brief": brief.model_dump(), "models_used": calls}

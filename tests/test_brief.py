@@ -112,7 +112,7 @@ class Writer:
         self.summaries = list(summaries)
         self.calls = 0
 
-    def invoke(self, _messages):
+    def invoke(self, _messages, config=None):
         self.calls += 1
         return Prose(summary=self.summaries.pop(0), outlook_reason="Demand is high.")
 

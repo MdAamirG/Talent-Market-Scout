@@ -1,5 +1,7 @@
 """Turn a MarketBrief (as a dict) into Markdown for people to read."""
 
+from collections import Counter
+
 LINKS_SHOWN = 5  # the JSON keeps every evidence ID
 
 
@@ -17,6 +19,18 @@ def _evidence(ids: list[str], urls: dict[str, str]) -> str:
 
 def _bullets(items: list[str]) -> list[str]:
     return [f"- {item}" for item in items] or ["- none"]
+
+
+def _models(calls: list[dict]) -> list[str]:
+    """One line per model, naming the nodes it answered, so a fallback stands out."""
+    nodes: dict[str, list[str]] = {}
+    for call in calls:
+        nodes.setdefault(call["model"], []).append(call["node"])
+    return [
+        f"model_used {model}: "
+        + ", ".join(f"{node} × {n}" if n > 1 else node for node, n in Counter(names).items())
+        for model, names in nodes.items()
+    ]
 
 
 def _run_notes(notes: dict) -> list[str]:
@@ -52,6 +66,7 @@ def _run_notes(notes: dict) -> list[str]:
     lines += [f"Search: {line}" for line in notes["searches"]]
     lines += [f"No saved response: {line}" for line in notes["replay_misses"]]
     lines += [f"Problem: {line}" for line in notes["errors"]]
+    lines += _models(notes["model_used"])
     return _bullets(lines)
 
 

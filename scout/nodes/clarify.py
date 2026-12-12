@@ -49,11 +49,13 @@ def assess_clarity(state: ScoutState) -> dict:
     history = "\n".join(
         f"Q: {qa['question']}\nA: {qa['answer']}" for qa in state["clarification_qa"]
     )
-    result: ClarityAssessment = llm.structured(ClarityAssessment).invoke(
-        [
-            ("system", SYSTEM + (NO_MORE_QUESTIONS if last_round else "")),
-            ("human", f"Request: {state['request']}\n{history}"),
-        ]
+    calls: list[dict] = []
+    messages = [
+        ("system", SYSTEM + (NO_MORE_QUESTIONS if last_round else "")),
+        ("human", f"Request: {state['request']}\n{history}"),
+    ]
+    result: ClarityAssessment = llm.ask(
+        llm.structured(ClarityAssessment), messages, "assess_clarity", calls
     )
     request = result.request
     assumptions = list(result.assumptions)
@@ -67,6 +69,7 @@ def assess_clarity(state: ScoutState) -> dict:
         "hiring_request": request.model_dump(),
         "assumptions": assumptions,
         "pending_questions": questions,
+        "models_used": calls,
     }
 
 

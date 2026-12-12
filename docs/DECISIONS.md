@@ -333,3 +333,21 @@
 - **Options:** let the model set the place again; match places loosely in the recorder; settle the text once in `plan_search`.
 - **Chosen:** a country name becomes an empty place, and in replay mode a saved search's spelling is adopted when the city alias map says it is the same city. Live mode keeps the planner's spelling. The recorder still matches exactly.
 - **Trade-off:** only the listed aliases are recognised. Any other spelling is still reported as a miss.
+
+## Only an invalid reply is retried on the same model
+- **Context:** each structured call used to be retried on any error, so a spent quota was asked for twice before the chain moved on.
+- **Options:** retry every error; retry only replies that fail validation.
+- **Chosen:** one retry for `OutputParserException` and `ValidationError`. Any other error goes to the next model.
+- **Trade-off:** a one-off server error moves to the next model at once, beyond the client's own single retry.
+
+## The rate limiter is built on first use and allows no burst
+- **Context:** `LLM_RPM` comes from `.env`, which the CLI loads after importing the model factory. The primary allows 15 requests a minute.
+- **Options:** read `LLM_RPM` on import; build the limiter when the first model is made.
+- **Chosen:** built on first use, with a bucket of one, so calls are spaced evenly, parallel batches included.
+- **Trade-off:** at 12 a minute, each call after the first can wait up to 5 seconds.
+
+## The model log is a callback that writes into state
+- **Context:** run notes must say which model answered every call, and the batch calls run in parallel.
+- **Options:** one global list; a graph-wide callback in the CLI; a callback per call whose result the node returns.
+- **Chosen:** nodes call `llm.ask`, which records `{node, model}`; the entries are appended to `models_used` by a reducer. It works the same from the CLI and a web app.
+- **Trade-off:** only answered calls are listed. A model that failed shows up as the fallback that answered in its place.

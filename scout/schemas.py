@@ -137,6 +137,13 @@ class Prose(BaseModel):
     outlook_reason: str = Field(description="1 or 2 sentences explaining the outlook label")
 
 
+class ModelCall(BaseModel):
+    """One model call: which node made it and which model in the chain answered."""
+
+    node: str
+    model: str
+
+
 class RunNotes(BaseModel):
     """How the brief was produced, so a reader can judge how far to trust it."""
 
@@ -165,6 +172,7 @@ class RunNotes(BaseModel):
     searches: list[str]
     replay_misses: list[str]
     errors: list[str]
+    model_used: list[ModelCall]
 
 
 class MarketBrief(BaseModel):

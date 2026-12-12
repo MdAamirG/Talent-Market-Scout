@@ -4,6 +4,7 @@ import json
 
 import pytest
 from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
 from langgraph.types import Command
 
 from scout import llm, recorder
@@ -40,6 +41,14 @@ def saved_search(tmp_path, monkeypatch):
     recorder.save("adzuna", SEARCH, {"count": 7, "results": [ITEM, ITEM]}, [])
 
 
+def report(config) -> None:
+    """Tell the model log that a model called 'scripted' answered, as a real model would."""
+    message = AIMessage(content="", response_metadata={"model_name": "scripted"})
+    result = LLMResult(generations=[[ChatGeneration(message=message)]])
+    for callback in (config or {}).get("callbacks", []):
+        callback.on_llm_end(result)
+
+
 class Script:
     """Stands in for a model: returns the queued replies in order, then the default."""
 
@@ -47,7 +56,8 @@ class Script:
         self.replies = list(replies)
         self.default = default
 
-    def invoke(self, _messages):
+    def invoke(self, _messages, config=None):
+        report(config)
         return self.replies.pop(0) if self.replies else self.default
 
 
@@ -57,7 +67,8 @@ class Extractor:
     def __init__(self):
         self.sizes: list[int] = []
 
-    def invoke(self, messages):
+    def invoke(self, messages, config=None):
+        report(config)
         ids = [json.loads(line)["id"] for line in messages[-1][1].splitlines()]
         self.sizes.append(len(ids))
         return BatchResult(postings=[PostingExtraction(id=i, skills=["SQL"]) for i in ids])
@@ -247,6 +258,11 @@ def test_more_than_200_postings_are_analysed_in_parallel_batches(monkeypatch):
     assert len(result["batch_results"]) == 250
     assert len(result["brief"]["run_notes"]["total_counts"]) == 1  # five pages, one total
     assert result["batch_results"][0]["skills"] == ["SQL"]
+    used = result["brief"]["run_notes"]["model_used"]
+    nodes = [call["node"] for call in used]
+    assert nodes.count("analyse_batch") == 4  # parallel calls are all recorded
+    assert {"assess_clarity", "plan_search", "fetch_agent", "write_brief"} <= set(nodes)
+    assert {call["model"] for call in used} == {"scripted"}
 
 
 def advert(number: int, text: str) -> dict:
@@ -273,7 +289,7 @@ def test_batch_drops_unknown_ids_counts_missing_and_checks_skills(monkeypatch):
 
 def test_batch_falls_back_to_keywords_when_every_model_fails(monkeypatch):
     class Broken:
-        def invoke(self, _messages):
+        def invoke(self, _messages, config=None):
             raise TimeoutError("secret detail")
 
     monkeypatch.setattr(llm, "structured", lambda schema: Broken())

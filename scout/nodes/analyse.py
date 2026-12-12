@@ -38,16 +38,15 @@ def _record(posting: dict, method: str, skills=(), rejected=(), seniority="unsta
     }
 
 
-def _ask_model(batch: list[dict]) -> dict:
+def _ask_model(batch: list[dict], calls: list[dict]) -> dict:
     adverts = "\n".join(
         json.dumps(
             {"id": p["id"], "title": p["title"], "text": p["description"]}, ensure_ascii=False
         )
         for p in batch
     )
-    result: BatchResult = llm.structured(BatchResult).invoke(
-        [("system", EXTRACT_SYSTEM), ("human", adverts)]
-    )
+    messages = [("system", EXTRACT_SYSTEM), ("human", adverts)]
+    result: BatchResult = llm.ask(llm.structured(BatchResult), messages, "analyse_batch", calls)
     return {extraction.id: extraction for extraction in result.postings}
 
 
@@ -55,11 +54,13 @@ def _ask_model(batch: list[dict]) -> dict:
 def analyse_batch(state: BatchInput) -> dict:
     """The model proposes; Python keeps only skills that the advert's own text contains."""
     batch = state["batch"]
+    calls: list[dict] = []
     try:
-        found = _ask_model(batch)
+        found = _ask_model(batch, calls)
     except Exception as error:  # every model in the chain failed: degrade instead of crashing
         logger.warning("extraction failed (%s); using keyword matching", type(error).__name__)
         return {
+            "models_used": calls,
             "batch_results": [
                 _record(p, "keywords", skills=metrics.keyword_skills(p)) for p in batch
             ],
@@ -77,4 +78,4 @@ def analyse_batch(state: BatchInput) -> dict:
             continue
         kept, rejected = metrics.verify_skills(extraction.skills, posting)
         records.append(_record(posting, "model", kept, rejected, extraction.seniority))
-    return {"batch_results": records}
+    return {"batch_results": records, "models_used": calls}

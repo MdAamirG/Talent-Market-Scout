@@ -38,5 +38,7 @@ class ScoutState(TypedDict, total=False):
     errors: Annotated[list[str], operator.add]  # failed searches, shown in run notes
     # One record per posting, appended by the parallel batches: id, skills, seniority, method
     batch_results: Annotated[list[dict], operator.add]
+    # {node, model} for every model call, appended by whichever node made it
+    models_used: Annotated[list[dict], operator.add]
     metrics: dict  # every computed number: insights, recommendations, outlook, notes
     brief: dict  # MarketBrief

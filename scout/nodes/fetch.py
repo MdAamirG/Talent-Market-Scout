@@ -69,18 +69,18 @@ def settle_place(where: str, country: str) -> str:
 @logged
 def plan_search(state: ScoutState) -> dict:
     """Decide what to search for before spending any API calls."""
-    plan: SearchPlan = llm.structured(SearchPlan).invoke(
-        [
-            ("system", PLAN_SYSTEM),
-            ("human", f"Hiring need: {state['hiring_request']}\nAssumed: {state['assumptions']}"),
-        ]
-    )
+    calls: list[dict] = []
+    messages = [
+        ("system", PLAN_SYSTEM),
+        ("human", f"Hiring need: {state['hiring_request']}\nAssumed: {state['assumptions']}"),
+    ]
+    plan: SearchPlan = llm.ask(llm.structured(SearchPlan), messages, "plan_search", calls)
     plan.target_n = state["target_n"]  # a run setting, not the model's choice
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
     plan.country = plan.country.lower()  # the model sometimes answers "IN"
     plan.where = settle_place(plan.where, plan.country)
     logger.info("   plan=%s", plan.model_dump())
-    return {"search_plan": plan.model_dump()}
+    return {"search_plan": plan.model_dump(), "models_used": calls}
 
 
 def _opening(state: ScoutState) -> list:
@@ -111,8 +111,9 @@ def fetch_agent(state: ScoutState) -> dict:
         opening = _opening(state)
         update = {"fetch_attempts": state["fetch_attempts"] + 1, "round_searches": 0}
     history = state.get("messages", []) + opening
-    reply = llm.chat_with_tools([search_jobs]).invoke(history)
-    return update | {"messages": opening + [reply]}
+    calls: list[dict] = []
+    reply = llm.ask(llm.chat_with_tools([search_jobs]), history, "fetch_agent", calls)
+    return update | {"messages": opening + [reply], "models_used": calls}
 
 
 def route_after_agent(state: ScoutState) -> str:
@@ -289,11 +290,14 @@ def broaden_plan(state: ScoutState) -> dict:
         f"Titles tried: {', '.join(plan['title_variants'])}\n"
         f"Relevant postings so far: {len(state['postings'])}, needed: {metrics.ENOUGH}"
     )
-    suggestion = llm.structured(Broadening).invoke([("system", BROADEN_SYSTEM), ("human", human)])
+    calls: list[dict] = []
+    messages = [("system", BROADEN_SYSTEM), ("human", human)]
+    suggestion = llm.ask(llm.structured(Broadening), messages, "broaden_plan", calls)
     plan, change = widen(plan, retry, suggestion)
     logger.info("   retry %d: %s", retry, change)
     return {
         "search_plan": plan,
         "widenings": [f"Retry {retry}: {change}."],
         "messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES)],
+        "models_used": calls,
     }
