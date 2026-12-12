@@ -99,9 +99,15 @@ metrics, brief, errors.
 - Adzuna is the only source for now, capped at 25 live calls in total (not per run).
 - Every live response is saved to `tests/fixtures/` (committed). Replay is the default; live calls
   happen only with `SCOUT_LIVE=1`.
+- Record mode: with `SCOUT_LIVE=1`, every query the model makes is saved under its exact parameters,
+  so one recorded run is fully replayable afterwards.
+- Replay misses: no fuzzy matching. The tool returns a clear "no saved response" message that lists the
+  saved searches, and the miss is recorded in run notes.
 - Fixtures must never contain `app_id` or `app_key`, including inside URLs in the response. Strip them
   before writing.
-- The CLI must run end to end on fixtures with no API keys.
+- The CLI must run end to end on fixtures with no Adzuna keys. `GOOGLE_API_KEY` is still required:
+  LLM responses are not replayed. `SCOUT_CACHE` is a dev-only LLM cache and is never committed.
+- README says: "Gemini key required; Adzuna optional (replays recorded responses)."
 - Fixture replay sits inside the `@tool`, so the model still chooses the queries.
 - Keep room for JSearch: a later source is a second `@tool` with its own normaliser into a shared
   `Posting` schema with a `source` field. Nothing downstream reads source-specific fields.

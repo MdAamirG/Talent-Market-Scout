@@ -6,8 +6,10 @@ evidence-backed talent market brief: demand, pay, top skills and hiring outlook,
 > Work in progress. Setup, graph diagram, state schema and limitations will be documented here.
 
 ## Setup
+Gemini key required; Adzuna optional (replays recorded responses).
+
 ```bash
-python3.11 -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # fill in your keys
+cp .env.example .env   # add GOOGLE_API_KEY
 ```
