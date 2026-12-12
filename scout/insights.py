@@ -211,9 +211,8 @@ def _outlook(
     """The score, plus a plain reason used if the model's wording is unavailable."""
     _, base, wider = areas.pick(len)
     senior = metrics.senior_share([levels.get(p["id"], "unstated") for p in base])
-    outlook = metrics.hiring_outlook(
-        headline, len(areas.everyone), recent, top5, senior, drops=drops + wider
-    )
+    # Confidence comes from the postings the signals were computed from, as for every insight.
+    outlook = metrics.hiring_outlook(headline, len(base), recent, top5, senior, drops=drops + wider)
     if not areas.everyone:
         return outlook | {"reason": outlook["note"]}
     signals = [

@@ -107,6 +107,14 @@ def test_widened_search_names_the_wider_area_for_demand_and_outlook():
     assert result["outlook"]["confidence"] == "Medium"
 
 
+def test_outlook_confidence_comes_from_the_postings_behind_its_signals():
+    postings = [posting(n) for n in range(6)] + [posting(n, city="Mysore") for n in range(6, 36)]
+    result = insights.build(state(postings))
+    found = by_dimension(result)
+    assert found["employers"]["n_postings"] == found["recency"]["n_postings"] == 6
+    assert result["outlook"]["confidence"] == found["recency"]["confidence"] == "Low"
+
+
 def test_nearby_postings_do_not_count_as_widening():
     postings = [posting(n) for n in range(32)] + [posting(32, city="Mysore")]
     demand = by_dimension(insights.build(state(postings)))["demand"]
