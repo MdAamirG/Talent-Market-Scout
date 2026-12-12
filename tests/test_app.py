@@ -2,12 +2,13 @@
 
 from pathlib import Path
 
+import dotenv
 import pytest
 import streamlit
 from langchain_core.messages import AIMessage
 from streamlit.testing.v1 import AppTest
 
-from scout import llm
+from scout import llm, recorder
 from tests.test_graph import assessment, done, saved_search, search_call, use_script  # noqa: F401
 
 APP = str(Path(__file__).parents[1] / "app.py")
@@ -15,7 +16,9 @@ APP = str(Path(__file__).parents[1] / "app.py")
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    """Replay, whatever .env says (it never overrides what is set), and a graph of its own."""
+    """Replay, without reading the developer's .env, and a graph and call cap of its own."""
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: None)
+    monkeypatch.setattr(recorder, "_run_ceiling", recorder.CALL_BUDGET)  # restored afterwards
     for name, value in (("SCOUT_LIVE", "0"), ("SCOUT_CACHE", "0"), ("GOOGLE_API_KEY", "test")):
         monkeypatch.setenv(name, value)
     streamlit.cache_resource.clear()
@@ -49,6 +52,24 @@ def test_an_unclear_request_pauses_and_the_answer_resumes_the_same_run(monkeypat
     # A later rerun only redraws: it must not call the graph, and so a model, again.
     monkeypatch.setattr(llm, "structured", lambda schema: pytest.fail("the graph ran again"))
     app.run()
+    assert app.get("download_button") and not app.error
+
+
+def test_a_second_question_starts_with_an_empty_box(monkeypatch):
+    """Two rounds is the most the graph asks. An answer must not carry into the next form."""
+    turns = [AIMessage(content="", tool_calls=[search_call(1)]), done()]
+    unclear = assessment(clear=False)
+    use_script(monkeypatch, [unclear, unclear, assessment(clear=True)], turns)
+    app = ask("Manager, India")
+
+    for answer in ("Not sure", "Data Analyst"):
+        question = next(box for box in app.text_input if box.label == "What kind of manager?")
+        assert question.value == ""
+        question.input(answer)
+        submit(app, "Answer and continue")
+
+    text = "\n".join(block.value for block in app.markdown)
+    assert "Answered: Not sure" in text and "Answered: Data Analyst" in text
     assert app.get("download_button") and not app.error
 
 
