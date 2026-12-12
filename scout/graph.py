@@ -1,0 +1,42 @@
+"""Wire the nodes into the graph.
+
+START -> intake -> assess_clarity -> (ask_user -> assess_clarity)* -> plan_search
+      -> fetch_agent <-> tools -> dedupe_filter -> write_brief -> END
+"""
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+
+from scout.nodes import brief, clarify, fetch
+from scout.state import ScoutState
+
+
+def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+    """A checkpointer is required for interrupt(): it is what lets a paused run resume."""
+    graph = StateGraph(ScoutState)
+    for node in (
+        clarify.intake,
+        clarify.assess_clarity,
+        clarify.ask_user,
+        fetch.plan_search,
+        fetch.fetch_agent,
+        fetch.tools,
+        brief.dedupe_filter,
+        brief.write_brief,
+    ):
+        graph.add_node(node.__name__, node)
+
+    graph.add_edge(START, "intake")
+    graph.add_edge("intake", "assess_clarity")
+    graph.add_conditional_edges(
+        "assess_clarity", clarify.route_after_assess, ["ask_user", "plan_search"]
+    )
+    graph.add_edge("ask_user", "assess_clarity")
+    graph.add_edge("plan_search", "fetch_agent")
+    graph.add_conditional_edges("fetch_agent", fetch.route_after_agent, ["tools", "dedupe_filter"])
+    graph.add_conditional_edges("tools", fetch.route_after_tools, ["fetch_agent", "dedupe_filter"])
+    graph.add_edge("dedupe_filter", "write_brief")
+    graph.add_edge("write_brief", END)
+    return graph.compile(checkpointer=checkpointer or MemorySaver())
