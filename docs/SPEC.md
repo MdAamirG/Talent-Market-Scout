@@ -305,9 +305,9 @@ one-page WRITEUP.md; deployment on Monday.
 | Clear: "Data Analyst, Bangalore" | `--target 100` | 2 |
 | Edge: "Developer, Kochi" → "Rust" (recorded 13 Dec) | `--max-searches 1 --max-calls 4` | 3 (1, 1, 1) |
 | Ambiguous: "Engineer, Texas" | `--max-searches 2 --max-calls 3` | up to 3 |
-| Send demo: "Software Engineer, Austin" (reuses the saved pages 1 and 2) | `--target 250 --max-searches 5 --max-calls 3` | 3 (pages 3 to 5) |
+| Send demo: "Software Engineer, Austin" (reuses the saved pages 1 and 2; recorded 13 Dec) | `--target 250 --max-searches 6 --max-calls 4` | 4 (pages 3 to 6) |
 
-- A fourth demo call needs approval.
+- 15 of 25 calls are used after these recordings, leaving 10 for the interview.
 - `location0`/`location1` is not yet confirmed: the Kochi run's state search matched nothing.
 - On the first recording, measure and log the `title_only` relevance rate.
 

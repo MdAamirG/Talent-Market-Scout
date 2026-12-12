@@ -34,16 +34,10 @@ the model to that many. The model still chooses them, so a run can ask for one t
 ## Samples
 Each folder holds `brief.json`, `brief.md` and `questions.md` (the questions asked and the answers).
 
-- [samples/clear_data-analyst_bangalore/](samples/clear_data-analyst_bangalore/): a clear request, so no
-  pause.
-- [samples/ambiguous_engineer_texas/](samples/ambiguous_engineer_texas/): "Engineer, Texas" pauses to ask
-  what kind of engineer and which city. Recorded live, then regenerated from those saved responses after
-  two fixes, with `--answers-from`, so `questions.md` shows what was asked and answered live.
-- [samples/edge_niche_rust_kochi/](samples/edge_niche_rust_kochi/): an edge case. "Developer, Kochi"
-  pauses to ask what kind, finds nothing, broadens twice (90 days, then all of Kerala) and ends with a
-  "no data" brief. It was recorded before two fixes and shows both bugs: "Senior" went into the search
-  title, and the same title was searched in all three rounds. The current code searches "Rust
-  Developer", so this run does not replay.
+- [Clear](samples/clear_data-analyst_bangalore/), "Data Analyst, Bangalore": no pause, straight to a brief with a salary band.
+- [Ambiguous](samples/ambiguous_engineer_texas/), "Engineer, Texas": pauses to ask which kind of engineer and which city (regenerated from saved responses with `--answers-from`).
+- [Send demo](samples/send_demo_software-engineer_austin/), "Software Engineer, Austin" with `--target 250`: 233 relevant postings analysed in 4 parallel `Send` batches.
+- [Edge niche](samples/edge_niche_rust_kochi/), "Developer, Kochi" (Rust): both retries, widening to Kerala and a "no data" brief (recorded before two search fixes, so it shows those bugs and does not replay).
 
 ## Graph
 Generated from the compiled graph; after changing the graph, run
