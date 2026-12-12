@@ -95,6 +95,24 @@ def test_small_city_uses_the_wider_area_one_level_lower():
     assert result["notes"]["postings_outside_place"] == 30
 
 
+def test_widened_search_names_the_wider_area_for_demand_and_outlook():
+    postings = [posting(n) for n in range(3)] + [posting(n, city="Mysore") for n in range(3, 33)]
+    widened = state(postings, fetch_attempts=3)
+    widened["search_plan"] |= {"where": "", "state": "Karnataka"}
+    result = insights.build(widened)
+    demand = by_dimension(result)["demand"]
+    assert demand["area"] == "Karnataka"
+    assert demand["confidence"] == "Medium"  # 33 postings would be High
+    assert "3 of them in Bangalore itself" in demand["text"]
+    assert result["outlook"]["confidence"] == "Medium"
+
+
+def test_nearby_postings_do_not_count_as_widening():
+    postings = [posting(n) for n in range(32)] + [posting(32, city="Mysore")]
+    demand = by_dimension(insights.build(state(postings)))["demand"]
+    assert (demand["area"], demand["confidence"]) == ("Bangalore", "High")
+
+
 def test_no_postings_gives_a_brief_that_says_so(monkeypatch):
     monkeypatch.setattr(llm, "structured", lambda schema: pytest.fail("no model call expected"))
     empty = state([], headline_count=None, captured_at="")

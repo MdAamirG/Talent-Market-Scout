@@ -357,3 +357,9 @@
 - **Options:** tell the model in the prompt; cache inside the tool; check in the `tools` node.
 - **Chosen:** the `tools` node builds the exact request the tool would send and replies "Already searched: see earlier result." to a repeat, whether the first one succeeded, missed or failed. A repeat does not count against the search limit. Two turns in a row that run nothing end the round, so a model cannot loop.
 - **Trade-off:** a search that failed is not tried again in the same run, beyond the retries inside the call.
+
+## A widened search lowers demand and outlook confidence
+- **Context:** after broadening, the demand insight was labelled with the city although its evidence included postings from outside it, and the outlook ignored the wider-area drop.
+- **Options:** drop a level whenever any posting is outside the place; only when broadening widened the area; count only city postings as evidence.
+- **Chosen:** when the search was widened and postings lie outside the place, the demand insight names the wider area and drops one level. The outlook drops one level when its signals come from the wider area.
+- **Trade-off:** nearby postings that Adzuna returns for an ordinary city search stay under the city's name; the insight text says how many are in the city itself.

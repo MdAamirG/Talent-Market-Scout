@@ -48,6 +48,8 @@ class Areas:
         self.unclear = sum(
             relevance.location_class(p, requested) == "unclear" for p in self.everyone
         )
+        # True once broadening has moved the search beyond the place asked for.
+        self.widened = bool(plan["state"]) or bool(requested and not plan["where"])
         if plan["state"]:
             self.wider = plan["state"]
         else:
@@ -74,6 +76,10 @@ def demand(areas: Areas, headline: int | None, counts: list[dict], title: str, d
     if len(areas.city) != len(postings):
         text += f", {len(areas.city)} of them in {areas.place} itself"
     text += "."
+    # The count is for the place asked for, but the evidence is every posting analysed.
+    area = areas.place
+    if areas.widened and len(areas.city) != len(postings):
+        area, drops = areas.wider, drops + 1
     # Only first-round counts are comparable: same place, 30 days, nothing filtered.
     bigger = [
         c
@@ -87,7 +93,7 @@ def demand(areas: Areas, headline: int | None, counts: list[dict], title: str, d
             "under the main title."
         )
     ids = [p["id"] for p in postings]
-    return _insight("demand", text, areas.place, metrics.confidence(len(ids), drops), ids)
+    return _insight("demand", text, area, metrics.confidence(len(ids), drops), ids)
 
 
 def pay(
@@ -203,10 +209,10 @@ def _outlook(
     areas: Areas, headline: int | None, recent: float, top5: float | None, levels: dict, drops: int
 ) -> dict:
     """The score, plus a plain reason used if the model's wording is unavailable."""
-    _, base, _ = areas.pick(len)
+    _, base, wider = areas.pick(len)
     senior = metrics.senior_share([levels.get(p["id"], "unstated") for p in base])
     outlook = metrics.hiring_outlook(
-        headline, len(areas.everyone), recent, top5, senior, drops=drops
+        headline, len(areas.everyone), recent, top5, senior, drops=drops + wider
     )
     if not areas.everyone:
         return outlook | {"reason": outlook["note"]}
