@@ -4,13 +4,14 @@ import logging
 
 from langgraph.types import interrupt
 
-from scout import llm
+from scout import llm, metrics
 from scout.nodes.trace import logged
 from scout.schemas import ClarityAssessment
 from scout.state import ScoutState
 
 logger = logging.getLogger("scout.graph")
 MAX_CLARIFY_ROUNDS = 2
+DEFAULT_TARGET = 100
 FALLBACK_QUESTION = "Which job role, and in which city or country, should I search?"
 
 SYSTEM = """You check whether a hiring request is specific enough to search a job board.
@@ -29,7 +30,16 @@ every choice in assumptions."""
 @logged
 def intake(state: ScoutState) -> dict:
     """Start the counters, so later nodes never have to guess whether a field exists."""
-    return {"clarify_rounds": 0, "clarification_qa": [], "assumptions": [], "fetch_attempts": 0}
+    return {
+        "clarify_rounds": 0,
+        "clarification_qa": [],
+        "assumptions": [],
+        "target_n": max(state.get("target_n") or DEFAULT_TARGET, metrics.ENOUGH),
+        "fetch_attempts": 0,
+        "round_searches": 0,
+        "relevant_count": 0,
+        "headline_count": None,
+    }
 
 
 @logged

@@ -21,13 +21,14 @@ ITEM = {
     "redirect_url": "https://example.test/1?utm_source=my-app-id",
     "adref": "tracking-token",
 }
-SEARCH = {"what": "data analyst", "where": "bangalore"}
+SEARCH = {"title": "data analyst", "where": "bangalore"}
 
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
     """Keep tests away from the real fixtures and the real call ledger."""
     monkeypatch.setattr(recorder, "FIXTURE_DIR", tmp_path)
+    monkeypatch.setattr(recorder, "_run_ceiling", recorder.CALL_BUDGET)
     monkeypatch.setenv("ADZUNA_APP_ID", "my-app-id")
     monkeypatch.setenv("ADZUNA_APP_KEY", "my-app-key")
     monkeypatch.delenv("SCOUT_LIVE", raising=False)
@@ -66,7 +67,7 @@ def test_live_call_is_recorded_scrubbed_and_then_replayed(monkeypatch):
     assert "tracking-token" not in saved
 
     monkeypatch.setenv("SCOUT_LIVE", "0")
-    _, second = run(what="  Data   Analyst ")  # case and spacing do not matter
+    _, second = run(title="  Data   Analyst ")  # case and spacing do not matter
     assert second["status"] == "replay"
     assert second["postings"][0]["source"] == "adzuna"
     assert len(requested) == 1
@@ -121,6 +122,43 @@ def test_errors_never_reveal_keys(monkeypatch):
     text, artifact = run()
     assert artifact["status"] == "error"
     assert "my-app-key" not in text + artifact["error"]
+
+
+def capture_query(monkeypatch) -> dict:
+    """Serve one empty page and keep the query parameters that were sent."""
+    sent: dict = {}
+
+    def get(url, params=None, timeout=None):
+        sent.update(params)
+        return httpx.Response(200, json={"count": 0, "results": []})
+
+    monkeypatch.setattr(tools.httpx, "get", get)
+    monkeypatch.setenv("SCOUT_LIVE", "1")
+    return sent
+
+
+def test_title_search_sends_only_what_was_asked(monkeypatch):
+    sent = capture_query(monkeypatch)
+    run(category="made-up-jobs")
+    assert sent["title_only"] == "data analyst" and sent["where"] == "bangalore"
+    assert not {"what", "category", "what_exclude", "location0"} & set(sent)
+
+
+def test_widened_state_search_replaces_where(monkeypatch):
+    sent = capture_query(monkeypatch)
+    run(location0="India", location1="Karnataka", category="it-jobs", what_exclude="intern")
+    assert "where" not in sent
+    assert (sent["location0"], sent["location1"]) == ("India", "Karnataka")
+    assert (sent["category"], sent["what_exclude"]) == ("it-jobs", "intern")
+
+
+def test_run_call_limit_includes_retries(monkeypatch):
+    monkeypatch.setenv("SCOUT_LIVE", "1")
+    requested = fake_http(monkeypatch, 429, 429)
+    recorder.cap_this_run(1)
+    _, artifact = run()
+    assert artifact["status"] == "error"
+    assert len(requested) == 1
 
 
 def test_committed_fixtures_hold_no_credentials():

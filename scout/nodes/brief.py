@@ -21,7 +21,7 @@ def write_brief(state: ScoutState) -> dict:
     if count:
         summary = (
             f"{count} unique postings collected for {request['role']} in {place}. "
-            f"The largest single search matched {state['total_available']}."
+            f"Matches reported for the main title: {state['headline_count']}."
         )
     else:
         summary = f"No data: no postings were collected for {request['role']} in {place}."
@@ -32,7 +32,9 @@ def write_brief(state: ScoutState) -> dict:
             answers_given=[qa["answer"] for qa in state["clarification_qa"]],
             assumptions=state["assumptions"],
             postings_analysed=count,
-            total_available=state.get("total_available"),
+            target_n=state["target_n"],
+            headline_count=state.get("headline_count"),
+            total_counts=state.get("total_counts", []),
             fetch_attempts=state["fetch_attempts"],
             searches=state.get("searches", []),
             replay_misses=state.get("replay_misses", []),

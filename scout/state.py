@@ -18,12 +18,18 @@ class ScoutState(TypedDict, total=False):
     clarification_qa: list[dict]  # [{question, answer}] across all rounds
     clarify_rounds: int  # pauses so far, at most 2
     assumptions: list[str]  # what we filled in without being told
+    target_n: int  # relevant postings to aim for, at least 30
+    max_searches: int | None  # lowers the searches allowed per round
     search_plan: dict  # SearchPlan
     fetch_attempts: int  # fetch rounds started
     messages: Annotated[list[AnyMessage], add_messages]  # the fetch agent's tool conversation
     raw_postings: Annotated[list[dict], operator.add]  # every Posting returned, with duplicates
     postings: list[dict]  # deduplicated Postings
-    total_available: int | None  # largest match count any single search reported
+    round_searches: int  # searches made in the current round
+    relevant_count: int  # relevant postings so far, after duplicates
+    headline_count: int | None  # Adzuna's total for the main title in the place asked for
+    total_counts: Annotated[list[dict], operator.add]  # TotalCount of every search
+    captured_at: str  # when the newest data used was captured
     searches: Annotated[list[str], operator.add]  # searches that returned data
     replay_misses: Annotated[list[str], operator.add]  # searches with no saved response
     errors: Annotated[list[str], operator.add]  # failed searches, shown in run notes

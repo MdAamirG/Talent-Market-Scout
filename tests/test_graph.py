@@ -6,12 +6,13 @@ from langgraph.types import Command
 
 from scout import llm, recorder
 from scout.graph import build_graph
+from scout.nodes.fetch import search_cap
 from scout.schemas import ClarityAssessment, HiringRequest, SearchPlan
 
 CONFIG = {"configurable": {"thread_id": "test"}, "recursion_limit": 40}
 ITEM = {"id": "1", "title": "Data Analyst", "company": {"display_name": "Acme"}}
 SEARCH = {
-    "what": "data analyst",
+    "title_only": "data analyst",
     "where": "bangalore",
     "country": "in",
     "page": 1,
@@ -47,7 +48,7 @@ def assessment(clear: bool, role: str = "Data Analyst") -> ClarityAssessment:
 
 
 def search_call(number: int, what: str = "data analyst") -> dict:
-    args = {"what": what, "where": "bangalore"}
+    args = {"title": what, "where": "bangalore"}
     return {"name": "search_jobs", "args": args, "id": f"call-{number}"}
 
 
@@ -70,7 +71,8 @@ def test_clear_request_skips_the_pause(monkeypatch):
     notes = result["brief"]["run_notes"]
     assert "__interrupt__" not in result
     assert notes["postings_analysed"] == 1  # the duplicate advert is removed
-    assert notes["total_available"] == 7
+    assert notes["headline_count"] == 7
+    assert notes["target_n"] == 100
 
 
 def test_unclear_request_pauses_and_resumes_on_the_same_thread(monkeypatch):
@@ -100,6 +102,31 @@ def test_search_cap_and_replay_misses(monkeypatch):
     use_script(monkeypatch, [assessment(clear=True)], [AIMessage(content="", tool_calls=calls)])
     result = build_graph().invoke({"request": "Data Analyst, Bangalore"}, CONFIG)
     notes = result["brief"]["run_notes"]
-    assert len(notes["replay_misses"]) == 6
+    assert len(notes["replay_misses"]) == 4
     assert notes["postings_analysed"] == 0
     assert result["brief"]["summary"].startswith("No data")
+
+
+@pytest.mark.parametrize(
+    ("target", "lowered", "cap"), [(100, None, 4), (200, None, 4), (250, None, 6), (250, 2, 2)]
+)
+def test_search_cap(target, lowered, cap):
+    assert search_cap(target, lowered) == cap
+
+
+def test_round_stops_at_the_target_and_first_search_is_unfiltered(monkeypatch):
+    adverts = [
+        {"id": str(n), "title": "Data Analyst", "company": {"display_name": f"Company {n}"}}
+        for n in range(30)
+    ]
+    recorder.save("adzuna", SEARCH, {"count": 900, "results": adverts}, [])
+    first = search_call(1)
+    first["args"] |= {"what_exclude": "intern", "category": "it-jobs"}
+    turn = AIMessage(content="", tool_calls=[first, search_call(2, what="mis executive")])
+    use_script(monkeypatch, [assessment(clear=True)], [turn])
+
+    state = {"request": "Data Analyst, Bangalore", "target_n": 30}
+    notes = build_graph().invoke(state, CONFIG)["brief"]["run_notes"]
+    assert notes["headline_count"] == 900  # the filters were removed, so the saved search matched
+    assert notes["postings_analysed"] == 30
+    assert len(notes["searches"]) == 1 and notes["replay_misses"] == []  # the second was skipped

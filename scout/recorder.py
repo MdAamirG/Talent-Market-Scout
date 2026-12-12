@@ -14,6 +14,13 @@ from pathlib import Path
 
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 CALL_BUDGET = 25
+_run_ceiling = CALL_BUDGET  # lowered by cap_this_run
+
+
+def cap_this_run(max_calls: int | None) -> None:
+    """Let one run send at most `max_calls` of the remaining requests, retries included."""
+    global _run_ceiling
+    _run_ceiling = CALL_BUDGET if max_calls is None else min(CALL_BUDGET, calls_used() + max_calls)
 
 
 def live_mode() -> bool:
@@ -33,7 +40,9 @@ def fixture_path(source: str, params: dict) -> Path:
     """Readable name for humans, plus a hash because "C++" and "C#" share the same slug."""
     clean = canonical(params)
     digest = hashlib.sha256(json.dumps(clean).encode()).hexdigest()[:8]
-    words = "-".join(str(clean.get(key, "")) for key in ("country", "what", "where", "page"))
+    words = "-".join(
+        str(clean.get(key, "")) for key in ("country", "title_only", "where", "location1", "page")
+    )
     slug = re.sub(r"[^a-z0-9]+", "-", words).strip("-")
     return FIXTURE_DIR / f"{source}_{slug}_{digest}.json"
 
@@ -83,9 +92,9 @@ def calls_used() -> int:
 
 
 def spend_call(source: str, params: dict) -> bool:
-    """Count one request against the budget before sending it. False means the budget is gone."""
+    """Count one request against the budget before sending it. False means no calls are left."""
     entries = _ledger()
-    if len(entries) >= CALL_BUDGET:
+    if len(entries) >= _run_ceiling:
         return False
     entries.append(
         {

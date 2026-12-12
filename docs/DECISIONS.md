@@ -298,3 +298,14 @@
   - A short skill name joined to another single capital ("Q & R") is rejected.
   - A fixed list drops soft skills the model returns.
 - **Trade-off:** two single capitals joined by "&" are always rejected, even where one of them is R the language.
+
+## Search limits are enforced in Python, around the tool
+- **Context:** the model chooses each search, but the target, the per-round limit and the call budget must hold whatever it asks for.
+- **Options:** state the limits in the prompt only; enforce them inside the tool; enforce them in the `tools` node.
+- **Chosen:** the `tools` node runs one search at a time through `ToolNode`, skips the rest once the target or limit is reached, and strips `what_exclude` and `category` from the first search. `--max-calls` is a ceiling on the call ledger, so retries count.
+- **Trade-off:** searches no longer run in parallel. The call ceiling is held in the process, which suits the CLI and not a shared server.
+
+## The headline count comes only from the first round
+- **Context:** later rounds widen the place or the age window, so their totals answer a different question.
+- **Chosen:** the headline is the total of a first-round search for the main title, in the requested place, 30 days, unfiltered. If no such search returns data, the headline is unavailable rather than borrowed from another search.
+- **Trade-off:** a replay miss on that one search leaves the brief without a headline figure.

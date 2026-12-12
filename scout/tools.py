@@ -18,6 +18,32 @@ logger = logging.getLogger(__name__)
 SOURCE = "adzuna"
 RESULTS_PER_PAGE = 50  # the maximum, so each of our few live calls returns as much as possible
 BASE_URL = "https://api.adzuna.com/v1/api/jobs"
+# From Adzuna's docs page and from recorded responses, so no live call is spent listing them.
+CATEGORIES = (
+    "it-jobs",
+    "accounting-finance-jobs",
+    "engineering-jobs",
+    "scientific-qa-jobs",
+    "customer-services-jobs",
+    "teaching-jobs",
+    "consultancy-jobs",
+    "hospitality-catering-jobs",
+    "energy-oil-gas-jobs",
+    "pr-advertising-marketing-jobs",
+    "hr-jobs",
+)
+# Order in which a search is shown in tool messages and run notes.
+SHOWN = (
+    "title_only",
+    "where",
+    "location0",
+    "location1",
+    "country",
+    "page",
+    "max_days_old",
+    "what_exclude",
+    "category",
+)
 
 
 class SearchFailed(Exception):
@@ -61,16 +87,9 @@ def _call_adzuna(params: dict, app_id: str, app_key: str) -> dict:
     Error messages never include the URL or the underlying exception, which contain the keys.
     """
     if not recorder.spend_call(SOURCE, params):
-        raise SearchFailed(f"the live call budget of {recorder.CALL_BUDGET} is used up")
-    query = {
-        "app_id": app_id,
-        "app_key": app_key,
-        "what": params["what"],
-        "results_per_page": params["results_per_page"],
-        "max_days_old": params["max_days_old"],
-    }
-    if params["where"]:
-        query["where"] = params["where"]
+        raise SearchFailed("the live call budget or this run's call limit is used up")
+    filters = {k: v for k, v in params.items() if k not in ("country", "page") and v != ""}
+    query = {"app_id": app_id, "app_key": app_key} | filters
     url = f"{BASE_URL}/{params['country']}/search/{params['page']}"
     try:
         response = httpx.get(url, params=query, timeout=30)
@@ -105,46 +124,73 @@ def _fetch(params: dict) -> tuple[str, dict]:
 
 def describe(params: dict) -> str:
     """One line per search, used in tool messages and run notes."""
-    return (
-        f"what='{params['what']}', where='{params['where']}', country='{params['country']}', "
-        f"page={params['page']}, max_days_old={params['max_days_old']}"
-    )
+    return ", ".join(f"{key}={params[key]!r}" for key in SHOWN if key in params)
+
+
+def saved_search_lines() -> str:
+    """The searches replay mode can answer. Records made with older parameters are left out."""
+    saved = [p for p in recorder.saved_searches(SOURCE) if "title_only" in p]
+    return "\n".join(f"- {describe(p)}" for p in saved) or "- none"
 
 
 def _miss_message(params: dict) -> str:
     """Say what is saved so the model can choose again. We never substitute a similar search."""
-    saved = [describe(p) for p in recorder.saved_searches(SOURCE)]
     return (
-        f"No saved response for {describe(params)}. Saved searches:\n"
-        + ("\n".join(f"- {line}" for line in saved) or "- none")
-        + "\nOnly use a saved search if it matches the requested role and place."
+        f"No saved response for {describe(params)}. Saved searches:\n{saved_search_lines()}\n"
+        "Only use a saved search if it matches the requested role and place."
     )
 
 
 @tool(response_format="content_and_artifact")
 def search_jobs(
-    what: str, where: str, country: str = "in", page: int = 1, max_days_old: int = 30
+    title: str,
+    where: str = "",
+    country: str = "in",
+    page: int = 1,
+    max_days_old: int = 30,
+    what_exclude: str = "",
+    category: str = "",
+    location0: str = "",
+    location1: str = "",
 ) -> tuple[str, dict]:
-    """Search current job postings.
+    """Search current job postings by job title.
 
     Args:
-        what: job title or keywords, e.g. "data analyst"
+        title: words that must be in the job title, e.g. "data analyst"
         where: city or region, e.g. "bangalore"; empty string searches the whole country
         country: two-letter country code, e.g. in, us, gb
         page: results page, 50 postings per page, starting at 1
         max_days_old: only postings newer than this many days
+        what_exclude: space-separated words to exclude, only to remove obvious noise
+        category: category tag to narrow an ambiguous title, e.g. "it-jobs"
+        location0: country name, only when searching a whole state, e.g. "India"
+        location1: state name, only when searching a whole state, e.g. "Kerala"
     """
     # The model reads the text; the artifact carries the postings into state without
     # spending tokens on 50 descriptions.
     params = {
-        "what": what,
-        "where": where,
+        "title_only": title,
+        "where": "" if location0 else where,  # location0 and location1 replace where
         "country": country.lower(),
         "page": page,
         "max_days_old": max_days_old,
         "results_per_page": RESULTS_PER_PAGE,
     }
-    artifact = {"search": describe(params), "status": "error", "total": None, "postings": []}
+    optional = {
+        "what_exclude": what_exclude,
+        "category": category if category in CATEGORIES else "",
+        "location0": location0,
+        "location1": location1,
+    }
+    # Unused options stay out, so they never change which saved response matches.
+    params |= {key: value for key, value in optional.items() if value}
+    artifact = {
+        "search": describe(params),
+        "params": params,
+        "status": "error",
+        "total": None,
+        "postings": [],
+    }
     try:
         status, record = _fetch(params)
     except LookupError:

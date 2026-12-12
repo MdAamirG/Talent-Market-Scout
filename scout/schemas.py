@@ -24,6 +24,8 @@ class Posting(BaseModel):
     contract_time: str | None = None
     url: str | None = None
     category: str | None = None
+    fetch_round: int = Field(default=1, description="Which fetch round found it")
+    search_area: str = Field(default="", description="The place that search covered")
 
 
 class HiringRequest(BaseModel):
@@ -55,6 +57,17 @@ class SearchPlan(BaseModel):
     where: str = Field(description="City or region; empty string for country-wide")
     country: str = Field(description="Two-letter country code")
     max_days_old: Literal[30, 60, 90] = 30
+    target_n: int = Field(default=100, description="Set by the program; leave unchanged")
+
+
+class TotalCount(BaseModel):
+    """How many postings Adzuna said one search matched. Never added together."""
+
+    title: str
+    area: str
+    max_days_old: int
+    count: int
+    filtered: bool = Field(description="True if words or a category narrowed the search")
 
 
 class RunNotes(BaseModel):
@@ -64,7 +77,9 @@ class RunNotes(BaseModel):
     answers_given: list[str]
     assumptions: list[str]
     postings_analysed: int
-    total_available: int | None
+    target_n: int
+    headline_count: int | None  # matches for the main title in the place asked for
+    total_counts: list[TotalCount]
     fetch_attempts: int
     searches: list[str]
     replay_misses: list[str]
