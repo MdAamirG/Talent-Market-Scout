@@ -22,6 +22,13 @@ By default job data is replayed from `tests/fixtures/`, so no Adzuna keys are ne
 can be answered; anything else is reported as a miss. `SCOUT_LIVE=1` makes real Adzuna calls and records
 them (25 in total, counted in `tests/fixtures/call_ledger.json`).
 
+The brief is saved as `brief.json`, `brief.md` and `questions.md` under `out/<request>/`. Options:
+`--target` (relevant postings to aim for, default 100), `--max-searches` (per round), `--max-calls`
+(live Adzuna requests in this run) and `--out`.
+
+The two responses saved so far were recorded with an older search parameter, so the example above
+currently reports "no data". Recording it again is tracked in issue #11.
+
 ## Graph
 Generated with `build_graph().get_graph().draw_mermaid()`.
 
