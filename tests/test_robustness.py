@@ -214,7 +214,7 @@ def test_a_search_refused_by_the_call_limit_is_not_a_failure(monkeypatch, refuse
     notes = result["brief"]["run_notes"]
     assert result["search_failures"] == 0 and notes["errors"] == []
     assert len(notes["searches"]) == sent
-    assert len(notes["searches_not_run"]) == 4 - sent
+    assert len(notes["searches_not_run"]) == 5 - sent  # and the planned title, in a retry
     assert notes["fetch_attempts"] == 3  # unlike an outage, saved searches could still answer
 
 

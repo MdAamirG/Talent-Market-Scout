@@ -104,7 +104,12 @@ def demand(areas: Areas, headline: int | None, counts: list[dict], title: str, d
 
 
 def pay(
-    areas: Areas, figures: dict[str, float], levels: dict[str, str], country: str, drops: int
+    areas: Areas,
+    figures: dict[str, float],
+    levels: dict[str, str],
+    country: str,
+    drops: int,
+    asked_level: str | None = None,
 ) -> tuple[dict, SalaryBand, int]:
     """(insight, recommended band, outliers removed)."""
     area, base, wider = areas.pick(lambda ps: sum(p["id"] in figures for p in ps))
@@ -133,7 +138,9 @@ def pay(
 
     if ids:
         mix = Counter(levels.get(posting_id, "unstated") for posting_id in ids)
-        text += " Levels among them: " + ", ".join(f"{n} {k}" for k, n in sorted(mix.items())) + "."
+        text += " Levels among them: " + ", ".join(f"{n} {k}" for k, n in sorted(mix.items()))
+        # The level asked for is reported here and nowhere else: it never narrows the search.
+        text += f" ({asked_level} was asked for)." if asked_level else "."
     if wider:
         local = [money(figures[p["id"]], country) for p in areas.city if p["id"] in figures]
         text += f" In {areas.name} itself: {', '.join(local) or 'no disclosed pay'}."
@@ -269,7 +276,9 @@ def build(state: dict) -> dict:
             plan["title_variants"][0],
             drops,
         )
-        pay_insight, band, outliers = pay(areas, figures, levels, country, drops)
+        pay_insight, band, outliers = pay(
+            areas, figures, levels, country, drops, request.get("seniority")
+        )
         skill_insight, top_skills = skills(areas, named, by_keyword, drops)
         employer_insight, top5 = employers(areas, drops)
         long_window = plan["max_days_old"] > 30

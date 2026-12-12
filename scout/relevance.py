@@ -34,6 +34,28 @@ def title_words(title: str) -> set[str]:
     return {STEMS.get(word, word) for word in words if word not in SENIORITY_WORDS}
 
 
+# Level words, wherever they are. "Lead" only as the first word: "Team Lead" is a job, not a level.
+LEVEL_WORDS = re.compile(
+    r"\b(senior|sr|junior|jr|mid[- ]level|entry[- ]level)\b\.?|^lead\b(?! gen)", re.IGNORECASE
+)
+LEVELS = {"senior": "senior", "sr": "senior", "lead": "senior", "junior": "junior", "jr": "junior"}
+
+
+def split_seniority(title: str) -> tuple[str, str]:
+    """("Rust Developer", "senior") for "Senior Rust Developer"; the level is "" if none.
+
+    Searching a title matches every word of it, so a level word would hide most of the adverts.
+    """
+    title = title.strip()
+    found = LEVEL_WORDS.search(title)
+    rest = re.sub(r"\(\s*\)", "", LEVEL_WORDS.sub(" ", title))
+    rest = " ".join(rest.split()).strip(" -,/|")
+    if not found or not rest:
+        return title, ""
+    word = found.group(0).lower().rstrip(".").replace("-", " ")
+    return rest, LEVELS.get(word, "mid" if word.startswith("mid") else "junior")
+
+
 def title_seniority(title: str) -> str:
     """'senior', 'junior' or 'unstated', read from the title alone.
 

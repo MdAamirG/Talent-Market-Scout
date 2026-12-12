@@ -60,6 +60,9 @@ With no relevant postings, route straight to `compute_metrics`: an empty `Send` 
 - A city search (`where` set) also sends `distance=30` (km), set by Python. Adzuna's default is 5.
 - `location0` and `location1` are used only for a widened state (`location0=India`, `location1=Kerala`)
   and replace `where`.
+- Titles never carry a level word. Python removes senior, sr, junior, jr, a leading "lead",
+  mid-level and entry-level from the role, the variants and the model's search calls. The level asked
+  for is kept in the request and appears only beside the pay line's level mix.
 - `what_exclude` and `category` are optional. Python removes both from the first search of a run.
 - `category` comes from a hardcoded list: `it-jobs` (docs page) and the tags in recorded responses.
 - Empty optional parameters are left out of the fixture key.
@@ -87,6 +90,11 @@ headline, the brief says demand may be understated under the main title.
 
 1. Same place, extra title variants, `max_days_old` 30 → 90.
 2. Wider place: city → state, or state → country. A country-wide search only adds titles.
+
+The first search of a retry is for the broadest title not yet tried (fewest words); Python sets it.
+A title whose unfiltered total was 0 is never searched in a later round. With no untried title, a
+title that found something is searched again with the wider settings; if none did, the round makes no
+call and the run notes say so.
 
 Python picks the lever. The model supplies the new titles and the area name. Earlier postings are
 kept. `broaden_plan` clears the fetch messages. On every search the `tools` node sets the place and

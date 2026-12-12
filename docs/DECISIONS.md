@@ -418,3 +418,15 @@
 - **Options:** keep variants second; fetch the pages in Python; tell the model.
 - **Chosen:** the search instructions put the main title's next pages first, and a tool reply says when there is one. The model still chooses each search.
 - **Trade-off:** variants are searched less, and only the instruction holds the order.
+
+## Seniority is stored, never searched
+- **Context:** an answer of "Senior" put the word into the role, and all three searches asked Adzuna for "Senior Rust Developer" in the title, which hides adverts that do not state a level.
+- **Options:** ask the model not to; strip level words in Python; search both forms.
+- **Chosen:** Python strips them from the role, the planned and added titles and each search call. The level stays in the request and is shown beside the pay line's level mix. Searching ignores it, as the relevance rule already did.
+- **Trade-off:** the figures cover all levels of the job. "Lead" is removed only as a first word, so "Team Lead" survives and "Data Lead" is searched as written.
+
+## A retry starts with a title not yet tried
+- **Context:** in the niche run, with one search per round, all three rounds searched the same title, which had found nothing. A wider window or place made each request differ, so the repeat guard let them through.
+- **Options:** tell the model; refuse the call and let it choose again; set the title in Python.
+- **Chosen:** Python sets the title of a retry's first search: the untried title with the fewest words. Later searches are the model's, except titles that found nothing. A refusal would cost a model turn, and two refusals end a round with nothing searched.
+- **Trade-off:** the model does not choose that one title, only the list it comes from. A title with no posting in the city is not tried statewide, although one might exist there.

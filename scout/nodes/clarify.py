@@ -4,7 +4,7 @@ import logging
 
 from langgraph.types import interrupt
 
-from scout import fallbacks, llm, metrics
+from scout import fallbacks, llm, metrics, relevance
 from scout.nodes.trace import logged
 from scout.schemas import ClarityAssessment
 from scout.state import ScoutState
@@ -47,11 +47,18 @@ def intake(state: ScoutState) -> dict:
     }
 
 
+def _set_level_aside(request: dict) -> dict:
+    """Keep the level out of the role, which is what gets searched."""
+    role, level = relevance.split_seniority(request["role"])
+    return request | {"role": role, "seniority": request.get("seniority") or level or None}
+
+
 def _without_model(state: ScoutState, error: Exception) -> dict:
     """No model can judge the request, so read it in Python and go on without asking."""
     request = state.get("hiring_request") or {}
     if not fallbacks.usable_role(request.get("role", "")):
         request = fallbacks.split_request(state["request"]).model_dump()
+    request = _set_level_aside(request)
     place = request["location"] or "the whole country"
     assumptions = [
         f"The request was read without a model: role '{request['role']}', place {place}, "
@@ -100,7 +107,7 @@ def assess_clarity(state: ScoutState) -> dict:
 
     logger.info("   clear=%s questions=%s", not questions, questions)
     return {
-        "hiring_request": request.model_dump(),
+        "hiring_request": _set_level_aside(request.model_dump()),
         "assumptions": assumptions,
         "pending_questions": questions,
         "stop_reason": stop_reason,

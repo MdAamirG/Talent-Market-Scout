@@ -91,11 +91,11 @@ def search_call(number: int, what: str = "data analyst") -> dict:
 
 
 def use_script(
-    monkeypatch, assessments: list, agent_turns: list, broadenings=(), where="bangalore"
+    monkeypatch, assessments: list, agent_turns: list, broadenings=(), where="bangalore", plan=None
 ) -> Extractor:
     extractor = Extractor()
     # Upper case on purpose: a real model has returned "IN".
-    plan = SearchPlan(title_variants=["data analyst"], where=where, country="IN")
+    plan = plan or SearchPlan(title_variants=["data analyst"], where=where, country="IN")
     structured = {
         ClarityAssessment: Script(*assessments),
         SearchPlan: Script(plan),
@@ -151,7 +151,7 @@ def test_search_cap_and_replay_misses(monkeypatch):
     use_script(monkeypatch, [assessment(clear=True)], [AIMessage(content="", tool_calls=calls)])
     result = build_graph().invoke({"request": "Data Analyst, Bangalore"}, CONFIG)
     notes = result["brief"]["run_notes"]
-    assert len(notes["replay_misses"]) == 4
+    assert len(notes["replay_misses"]) == 5  # the cap of 4, then a retry tries the planned title
     assert notes["fetch_attempts"] == 3  # two retries, then it gives up
     assert notes["postings_analysed"] == 0
     assert result["brief"]["summary"].startswith("No data")

@@ -42,9 +42,10 @@ Manager is not a General Manager. If the job names a technology, every title mus
 Systems Engineer is not a Rust Developer. If you know no other name, give only the one asked for."""
 
 BROADEN_SYSTEM = """A job-board search found too few postings. Suggest up to 3 more job titles for
-the same job: close synonyms only, never a different job. A technology named in the job title must
-be in every synonym. Suggest none if there is no true synonym. If the place is a city, also name the
-state or region that contains it; leave that empty if the place is a state, region or country."""
+the same job: close synonyms only, never a different job, and none already tried. A technology named
+in the job title must be in every synonym. Suggest none if there is no true synonym. If the place is
+a city, also name the state or region that contains it; leave that empty if the place is a state,
+region or country."""
 
 AGENT_SYSTEM = """You collect job postings with the search_jobs tool. Live searches are costly.
 You may make at most {cap} searches in this round. Stop when the relevant count reaches {target};
@@ -64,6 +65,15 @@ def search_cap(target: int, lowered_to: int | None = None) -> int:
     return min(cap, lowered_to or cap)
 
 
+def _titles(titles: list[str]) -> list[str]:
+    """The titles without level words, each once, in the order given."""
+    unique = {}
+    for title in titles:
+        bare = relevance.split_seniority(title)[0]
+        unique.setdefault(_name(bare), bare)
+    return list(unique.values())
+
+
 def settle_place(where: str, country: str) -> str:
     """The place every search will send. Replay matches exact text, so prefer a saved spelling."""
     if where.strip().lower() in relevance.WHOLE_COUNTRY.get(country, set()):
@@ -80,9 +90,10 @@ def settle_place(where: str, country: str) -> str:
 def plan_search(state: ScoutState) -> dict:
     """Decide what to search for before spending any API calls."""
     calls: list[dict] = []
+    need = {k: v for k, v in state["hiring_request"].items() if k != "seniority"}
     messages = [
         ("system", PLAN_SYSTEM),
-        ("human", f"Hiring need: {state['hiring_request']}\nAssumed: {state['assumptions']}"),
+        ("human", f"Hiring need: {need}\nAssumed: {state['assumptions']}"),
     ]
     notes: list[str] = []
     try:
@@ -90,7 +101,7 @@ def plan_search(state: ScoutState) -> dict:
     except Exception as error:
         plan = fallbacks.template_plan(state["hiring_request"])
         notes.append(fallbacks.note("Planning", error, "the role and place as asked were searched"))
-    plan.title_variants = plan.title_variants or [state["hiring_request"]["role"]]
+    plan.title_variants = _titles(plan.title_variants or [state["hiring_request"]["role"]])
     plan.target_n = state["target_n"]  # a run setting, not the model's choice
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
     plan.country = plan.country.lower()  # the model sometimes answers "IN"
@@ -98,6 +109,39 @@ def plan_search(state: ScoutState) -> dict:
     plan.radius_km = relevance.CITY_RADIUS_KM if plan.where else 0  # kept when broadening
     logger.info("   plan=%s", plan.model_dump())
     return {"search_plan": plan.model_dump(), "models_used": calls, "fallbacks": notes}
+
+
+def _name(title: str) -> str:
+    """A title as compared for "already searched": the same words make the same search."""
+    return " ".join(title.lower().split())
+
+
+def _found_nothing(state: ScoutState) -> set[str]:
+    """Titles with no posting at all. A filtered zero proves nothing about the title."""
+    totals = state.get("total_counts", [])
+    return {_name(c["title"]) for c in totals if c["count"] == 0 and not c["filtered"]}
+
+
+def _untried(state: ScoutState) -> list[str]:
+    """Planned titles never searched, broadest first: every word must match, so fewer find more."""
+    tried = {_name(json.loads(key)["title_only"]) for key in state.get("searched", [])}
+    titles = [t for t in state["search_plan"]["title_variants"] if _name(t) not in tried]
+    return sorted(titles, key=lambda t: len(relevance.title_words(t)))
+
+
+def _retry_titles(state: ScoutState) -> list[str]:
+    """Titles a retry may start with, best first: the untried ones, then tried ones that found
+    something, whose search with the wider settings is new."""
+    plan, searched = state["search_plan"], set(state.get("searched", []))
+    untried, empty = _untried(state), _found_nothing(state)
+    again = [
+        t
+        for t in plan["title_variants"]
+        if t not in untried
+        and _name(t) not in empty
+        and _search_key({"title": t} | _place_args(plan)) not in searched
+    ]
+    return untried + again
 
 
 def _opening(state: ScoutState) -> list:
@@ -113,6 +157,10 @@ def _opening(state: ScoutState) -> list:
             f"the role and place:\n{saved_search_lines()}"
         )
     human = f"Role: {state['hiring_request']['role']}\nSearch plan: {state['search_plan']}"
+    if state["fetch_attempts"] > 1:
+        human += f"\nThis is a retry: its first search is for '{_retry_titles(state)[0]}'."
+        if dead := _found_nothing(state):
+            human += f"\nThese titles found nothing, do not search them: {', '.join(sorted(dead))}."
     tried = state.get("searches", []) + state.get("replay_misses", [])
     if tried:
         human += "\nAlready searched, do not repeat:\n" + "\n".join(f"- {line}" for line in tried)
@@ -124,13 +172,21 @@ def fetch_agent(state: ScoutState) -> dict:
     """One model turn: it either asks for searches or says it is done."""
     opening: list = []
     update: dict = {}
-    if not state.get("messages"):  # an empty conversation means a new round
-        opening = _opening(state)
+    new_round = not state.get("messages")  # broaden_plan empties the conversation
+    if new_round:
         update = {
             "fetch_attempts": state["fetch_attempts"] + 1,
             "round_searches": 0,
             "idle_turns": 0,
         }
+        state = state | update
+    retry = state["fetch_attempts"] - 1
+    if new_round and retry and not _retry_titles(state):
+        note = f"Retry {retry}: every title had already found nothing, so none was searched."
+        messages = [AIMessage(content="Nothing left to search.")]
+        return update | {"messages": messages, "widenings": [note]}
+    if new_round:
+        opening = _opening(state)
     history = state.get("messages", []) + opening
     calls: list[dict] = []
     notes: list[str] = []
@@ -144,13 +200,16 @@ def fetch_agent(state: ScoutState) -> dict:
             else "no search was left to make"
         )
         notes.append(fallbacks.note("The search model", error, action))
+    if new_round and retry and not reply.tool_calls and _untried(state):
+        reply = _python_search(state)  # the new title is searched even if the model says done
     return update | {"messages": opening + [reply], "models_used": calls, "fallbacks": notes}
 
 
 def _python_search(state: ScoutState) -> AIMessage:
     """Page 1 of the first planned title not yet searched, sent through `tools` like any other."""
     plan = state["search_plan"]
-    for title in plan["title_variants"]:
+    titles = _retry_titles(state) if state["fetch_attempts"] > 1 else plan["title_variants"]
+    for title in titles:
         if _search_key({"title": title} | _place_args(plan)) not in state.get("searched", []):
             call = {"name": search_jobs.name, "args": {"title": title}, "id": f"python-{title}"}
             return AIMessage(content="", tool_calls=[call], name=PYTHON_CHOICE)
@@ -227,6 +286,9 @@ def tools(state: ScoutState) -> dict:
     replies, results, postings, totals = [], [], [], []
     done_before, new_keys = set(state.get("searched", [])), []
     failures, gave_up = state.get("search_failures", 0), []
+    retrying = state["fetch_attempts"] > 1
+    choices = _retry_titles(state) if retrying else []
+    dead = _found_nothing(state) if retrying else set()
 
     for call in state["messages"][-1].tool_calls:
         down = failures >= MAX_FAILED_SEARCHES
@@ -238,9 +300,23 @@ def tools(state: ScoutState) -> dict:
             replies.append(ToolMessage(f"Skipped: {reason}.", tool_call_id=call["id"]))
             continue
         args = call["args"] | _place_args(state["search_plan"])
+        if "title" in args:
+            args["title"] = relevance.split_seniority(args["title"])[0]
         if state["fetch_attempts"] == 1 and made == 0:
             # The first search stays unfiltered so that its total is a clean demand figure.
             args = {key: value for key, value in args.items() if key not in FILTERS}
+        set_title = ""
+        if choices and made == 0:
+            # Set by Python, like the place: a retry must try something new, and the model
+            # has repeated a title that found nothing.
+            if _name(args.get("title", "")) != _name(choices[0]):
+                set_title = f" The program set the title to '{choices[0]}': a retry starts with it."
+            args = {k: v for k, v in args.items() if k not in FILTERS}
+            args |= {"title": choices[0], "page": 1}
+        elif _name(args.get("title", "")) in dead:
+            skipped = f"Skipped: '{args['title']}' found nothing in an earlier round."
+            replies.append(ToolMessage(skipped, tool_call_id=call["id"]))
+            continue
         key = _search_key(args)
         if key in done_before or key in new_keys:
             # Not run and not counted: it would only spend a call on postings we already have.
@@ -271,7 +347,7 @@ def tools(state: ScoutState) -> dict:
         captured_at = max(captured_at, result["captured_at"])
         unique = relevance.dedupe(state.get("raw_postings", []) + postings)
         relevant = len(relevance.split_relevant(unique, wanted)[0])
-        reply.content += f" Relevant so far: {relevant} of target {target}."
+        reply.content += f" Relevant so far: {relevant} of target {target}.{set_title}"
         page = params["page"]
         if (result["total"] or 0) > page * RESULTS_PER_PAGE:
             reply.content += f" Page {page + 1} of this title has more results."
@@ -347,8 +423,8 @@ def route_after_filter(state: ScoutState) -> str | list[Send]:
 
 def widen(plan: dict, retry: int, suggestion: Broadening) -> tuple[dict, str]:
     """Apply the fixed lever for this retry and say what changed, for the run notes."""
-    known = {title.lower() for title in plan["title_variants"]}
-    extra = [title for title in suggestion.extra_titles if title.lower() not in known][:3]
+    known = {_name(title) for title in plan["title_variants"]}
+    extra = [t for t in _titles(suggestion.extra_titles) if _name(t) not in known][:3]
     plan = plan | {"title_variants": plan["title_variants"] + extra}
     titles = f"added titles {', '.join(extra)}" if extra else "no new titles"
     if retry == 1:

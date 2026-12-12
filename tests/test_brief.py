@@ -276,3 +276,16 @@ def test_the_same_fixtures_give_the_same_outlook_twice():
         sample["label"],
         sample["confidence"],
     )
+
+
+def test_the_level_asked_for_is_shown_with_the_pay_and_changes_nothing_else():
+    data = state([posting(n, salary=600_000) for n in range(10)])
+    plain = insights.build(data)
+    data["hiring_request"]["seniority"] = "senior"
+    asked = insights.build(data)
+    pay_line = asked["insights"][1]["text"]
+    assert "Levels among them: 10 senior (senior was asked for)" in pay_line
+    assert (asked["outlook"], asked["recommendations"]) == (
+        plain["outlook"],
+        plain["recommendations"],
+    )
