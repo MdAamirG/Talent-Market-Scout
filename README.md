@@ -31,6 +31,9 @@ The example replays the two searches recorded for
 [samples/clear_data-analyst_bangalore/](samples/clear_data-analyst_bangalore/); `--max-searches 2` keeps
 the model to that many. The model still chooses them, so a run can ask for one that was not saved.
 
+## Deploy
+The deployed app runs in replay mode: only the Gemini key is set in Streamlit secrets, no Adzuna keys.
+
 ## Samples
 Each folder holds `brief.json`, `brief.md` and `questions.md` (the questions asked and the answers).
 

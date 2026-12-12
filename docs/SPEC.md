@@ -265,8 +265,8 @@ naming a skill, rejected skills, `model_used` for every model call (with its nod
 - No live switch. Locally, live mode comes only from `SCOUT_LIVE=1` in `.env`. Deployed is replay-only
   with `GOOGLE_API_KEY` in Streamlit secrets.
 
-**Deliverables:** `samples/clear_data-analyst_bangalore/` and `samples/ambiguous_developer_kochi/`,
-each with `brief.json`, `brief.md` and `questions.md` (which also gives the command used); README
+**Deliverables:** `samples/clear_data-analyst_bangalore/`, `samples/ambiguous_engineer_texas/`,
+`samples/send_demo_software-engineer_austin/` and `samples/edge_niche_rust_kochi/`, each with `brief.json`, `brief.md` and `questions.md` (which also gives the command used); README
 (Python version, setup, rate limits, trade-offs, state fields, graph diagram, how Send is shown);
 one-page WRITEUP.md; deployment on Monday.
 
