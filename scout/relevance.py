@@ -10,6 +10,12 @@ STEMS = dict.fromkeys(["analyst", "analysts", "analysis", "analytics", "analytic
 SENIORITY_WORDS = {"senior", "sr", "junior", "jr", "lead"}
 CITY_ALIASES = {"bangalore": "bengaluru", "cochin": "kochi", "gurugram": "gurgaon"}
 COUNTRY_NAMES = {"in": "India", "us": "US", "gb": "UK"}  # as Adzuna's areas spell them
+# What a model or a person may write as the place when they mean the whole country.
+WHOLE_COUNTRY = {
+    "in": {"india"},
+    "us": {"us", "usa", "united states"},
+    "gb": {"uk", "united kingdom"},
+}
 
 
 def _norm(text: str | None) -> str:

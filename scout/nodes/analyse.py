@@ -1,14 +1,12 @@
 """Read each advert for skills and seniority, in parallel batches."""
 
 import json
-import logging
 from typing import TypedDict
 
-from scout import llm, metrics
+from scout import fallbacks, llm, metrics
 from scout.nodes.trace import logged
 from scout.schemas import BatchResult
 
-logger = logging.getLogger("scout.graph")
 BATCH_SIZE = 75  # Adzuna snippets are short, so one call can read this many
 
 EXTRACT_SYSTEM = """You read job adverts. For every advert, return its id, the hard skills and tools
@@ -58,16 +56,13 @@ def analyse_batch(state: BatchInput) -> dict:
     try:
         found = _ask_model(batch, calls)
     except Exception as error:  # every model in the chain failed: degrade instead of crashing
-        logger.warning("extraction failed (%s); using keyword matching", type(error).__name__)
+        action = f"keyword matching was used for {len(batch)} postings"
         return {
             "models_used": calls,
             "batch_results": [
                 _record(p, "keywords", skills=metrics.keyword_skills(p)) for p in batch
             ],
-            "errors": [
-                f"Skill extraction failed for {len(batch)} postings "
-                f"({type(error).__name__}); keyword matching was used."
-            ],
+            "fallbacks": [fallbacks.note("Skill extraction", error, action)],
         }
 
     records = []

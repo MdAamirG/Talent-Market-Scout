@@ -363,3 +363,27 @@
 - **Options:** drop a level whenever any posting is outside the place; only when broadening widened the area; count only city postings as evidence.
 - **Chosen:** when the search was widened and postings lie outside the place, the demand insight names the wider area and drops one level. The outlook drops one level when its signals come from the wider area.
 - **Trade-off:** nearby postings that Adzuna returns for an ordinary city search stay under the city's name; the insight text says how many are in the city itself.
+
+## Python fallbacks live in one module and are listed in the run notes
+- **Context:** any model step can fail on every model in the chain.
+- **Options:** let the run fail; a fallback written inside each node; one module of plain rules.
+- **Chosen:** `fallbacks.py` holds the rules and each node records their use under "Fallback" in the run notes. If the search model fails, Python searches page 1 of the first planned title not yet searched and ends the round, so the model that just failed is not asked again. Only an error's type is recorded.
+- **Trade-off:** a fallback brief is cruder: no title variants, and a place outside a short list of US and UK cities is assumed to be in India.
+
+## Searching stops after two failed searches
+- **Context:** a search that fails has already been retried, so it can cost three of the 25 live calls. Three rounds during an outage could spend the whole budget.
+- **Options:** keep trying each search; stop at the first failure; stop at the second.
+- **Chosen:** after two failed searches Python makes no more, skips broadening and writes the brief from what it has, or a "no data" brief.
+- **Trade-off:** a brief can be cut short by two one-off errors.
+
+## A request with no job role ends the run on its own edge
+- **Context:** an empty or numbers-only request cannot be searched, and there is no model to ask when the clarity check fails.
+- **Options:** search the request text anyway; raise an exception; route to `END` with a message.
+- **Chosen:** `assess_clarity` sets `stop_reason` and a conditional edge goes to `END`. The CLI prints the message and exits with an error.
+- **Trade-off:** every interface has to check `stop_reason` before reading the brief.
+
+## A technology in the job title must be in every variant
+- **Context:** a real planner listed "Systems Engineer" for "Rust developer", which would count every systems engineer as a Rust developer.
+- **Options:** a Python check on the variants; a tighter instruction.
+- **Chosen:** the planning and broadening prompts say so, with examples. A Python check would also throw out true variants such as "MIS Executive".
+- **Trade-off:** it relies on the model. For a broad title such as "General Manager" it still lists neighbouring jobs like "Branch Manager"; the searches in the run notes show this.

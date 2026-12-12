@@ -296,7 +296,8 @@ def test_batch_falls_back_to_keywords_when_every_model_fails(monkeypatch):
     update = analyse_batch({"batch": [advert(1, "Python and SQL")]})
     assert update["batch_results"][0]["skills"] == ["SQL", "Python"]
     assert update["batch_results"][0]["method"] == "keywords"
-    assert "TimeoutError" in update["errors"][0] and "secret detail" not in update["errors"][0]
+    note = update["fallbacks"][0]
+    assert "TimeoutError" in note and "secret detail" not in note
 
 
 @pytest.mark.parametrize(

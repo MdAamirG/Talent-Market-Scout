@@ -172,6 +172,7 @@ class RunNotes(BaseModel):
     searches: list[str]
     replay_misses: list[str]
     errors: list[str]
+    fallbacks: list[str]  # steps done in Python because a model failed
     model_used: list[ModelCall]
 
 

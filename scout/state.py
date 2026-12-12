@@ -18,6 +18,7 @@ class ScoutState(TypedDict, total=False):
     clarification_qa: list[dict]  # [{question, answer}] across all rounds
     clarify_rounds: int  # pauses so far, at most 2
     assumptions: list[str]  # what we filled in without being told
+    stop_reason: str  # set only when there is no job role to search for; ends the run
     target_n: int  # relevant postings to aim for, at least 30
     max_searches: int | None  # lowers the searches allowed per round
     search_plan: dict  # SearchPlan
@@ -31,6 +32,7 @@ class ScoutState(TypedDict, total=False):
     round_searches: int  # searches made in the current round
     idle_turns: int  # model turns in a row that ran no search; two end the round
     searched: Annotated[list[str], operator.add]  # exact requests made, never made again
+    search_failures: int  # searches that failed for good; at two, no more are made
     relevant_count: int  # relevant postings so far, after duplicates
     headline_count: int | None  # Adzuna's total for the main title in the place asked for
     total_counts: Annotated[list[dict], operator.add]  # TotalCount of every search
@@ -38,6 +40,7 @@ class ScoutState(TypedDict, total=False):
     searches: Annotated[list[str], operator.add]  # searches that returned data
     replay_misses: Annotated[list[str], operator.add]  # searches with no saved response
     errors: Annotated[list[str], operator.add]  # failed searches, shown in run notes
+    fallbacks: Annotated[list[str], operator.add]  # steps Python did because a model failed
     # One record per posting, appended by the parallel batches: id, skills, seniority, method
     batch_results: Annotated[list[dict], operator.add]
     # {node, model} for every model call, appended by whichever node made it

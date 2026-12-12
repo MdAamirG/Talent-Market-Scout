@@ -155,7 +155,22 @@ def test_prose_may_only_use_computed_numbers(monkeypatch, summaries, expected_ca
         assert brief["summary"] == kept
     else:
         assert "999" not in brief["summary"] and "40 relevant postings" in brief["summary"]
-        assert "was not in the metrics" in brief["run_notes"]["errors"][0]
+        assert "was not in the metrics" in brief["run_notes"]["fallbacks"][0]
+
+
+def test_summary_falls_back_to_a_template_when_every_model_fails(monkeypatch):
+    class Broken:
+        def invoke(self, _messages, config=None):
+            raise TimeoutError("secret detail")
+
+    monkeypatch.setattr(llm, "structured", lambda schema: Broken())
+    data = state([posting(n) for n in range(40)])
+    data["metrics"] = insights.build(data)
+    brief = write_brief(data)["brief"]
+    assert brief["summary"].startswith("40 relevant postings were analysed")
+    assert brief["hiring_outlook"]["reason"].startswith("Demand signals:")
+    assert "TimeoutError" in brief["run_notes"]["fallbacks"][0]
+    assert "secret detail" not in str(brief)
 
 
 def test_markdown_links_five_postings_without_query_strings(monkeypatch):

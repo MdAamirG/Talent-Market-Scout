@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from langgraph.types import Command
 
 from scout import llm, recorder, render
-from scout.graph import build_graph
+from scout.graph import build_graph, recursion_limit
 
 
 def setup_logging() -> None:
@@ -70,13 +70,18 @@ def main() -> None:
     request = " ".join(args.request).strip() or input("Hiring request: ").strip()
     graph = build_graph()
     # The thread_id is how the checkpointer finds the paused run again.
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}, "recursion_limit": 80}
+    config = {
+        "configurable": {"thread_id": str(uuid.uuid4())},
+        "recursion_limit": recursion_limit(args.target, args.max_searches),
+    }
     start = {"request": request, "target_n": args.target, "max_searches": args.max_searches}
     result = graph.invoke(start, config)
     while "__interrupt__" in result:
         questions = result["__interrupt__"][0].value["questions"]
         answers = [input(f"\n{question}\n> ") for question in questions]
         result = graph.invoke(Command(resume=answers), config)
+    if result.get("stop_reason"):
+        sys.exit(result["stop_reason"])
     folder = save_outputs(result, args.out, f"python cli.py {shlex.join(sys.argv[1:])}")
     print("\n" + (folder / "brief.md").read_text())
     print(f"Saved brief.json, brief.md and questions.md in {folder}/")

@@ -3,7 +3,7 @@
 import logging
 import re
 
-from scout import insights, llm
+from scout import fallbacks, insights, llm
 from scout.nodes.trace import logged
 from scout.schemas import HiringOutlook, MarketBrief, Prose, RunNotes
 from scout.state import ScoutState
@@ -30,19 +30,19 @@ def _numbers(text: str) -> set[str]:
     return {number.replace(",", "") for number in NUMBER.findall(text)}
 
 
-def _write_prose(facts: str, errors: list[str], calls: list[dict]) -> Prose | None:
+def _write_prose(facts: str, notes: list[str], calls: list[dict]) -> Prose | None:
     """Ask the model, and check its numbers. None means: use the template instead."""
     for _ in range(2):
         try:
             messages = [("system", PROSE_SYSTEM), ("human", facts)]
             prose: Prose = llm.ask(llm.structured(Prose), messages, "write_brief", calls)
         except Exception as error:  # every model failed: the brief must still be produced
-            errors.append(f"Summary writing failed ({type(error).__name__}); a template was used.")
+            notes.append(fallbacks.note("Summary writing", error, "a template was used"))
             return None
         if _numbers(f"{prose.summary} {prose.outlook_reason}") <= _numbers(facts):
             return prose
         logger.warning("summary used a number that is not in the metrics")
-    errors.append("The summary used a number that was not in the metrics; a template was used.")
+    notes.append("The summary used a number that was not in the metrics; a template was used.")
     return None
 
 
@@ -74,11 +74,12 @@ def _template_summary(state: ScoutState, computed: dict) -> str:
 def write_brief(state: ScoutState) -> dict:
     """Assemble the brief. No data is a valid result and needs no model call."""
     computed = state["metrics"]
-    errors = list(state.get("errors", []))
+    notes = list(state.get("fallbacks", []))
+    added = len(notes)
     calls: list[dict] = []
     prose = None
     if state["postings"]:
-        prose = _write_prose(_facts(state, computed), errors, calls)
+        prose = _write_prose(_facts(state, computed), notes, calls)
     outlook = computed["outlook"]
     brief = MarketBrief(
         summary=prose.summary if prose else _template_summary(state, computed),
@@ -106,9 +107,10 @@ def write_brief(state: ScoutState) -> dict:
             excluded_titles=state["excluded_titles"],
             searches=state.get("searches", []),
             replay_misses=state.get("replay_misses", []),
-            errors=errors,
+            errors=state.get("errors", []),
+            fallbacks=notes,
             model_used=state.get("models_used", []) + calls,
             **computed["notes"],
         ),
     )
-    return {"brief": brief.model_dump(), "models_used": calls}
+    return {"brief": brief.model_dump(), "models_used": calls, "fallbacks": notes[added:]}

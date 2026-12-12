@@ -16,6 +16,15 @@ from scout.nodes import analyse, brief, clarify, fetch
 from scout.state import ScoutState
 
 
+def recursion_limit(target: int, max_searches: int | None = None) -> int:
+    """Steps the longest possible run can take, so a large target never hits LangGraph's limit.
+
+    Each round allows its searches plus the turns that run nothing, at two steps a turn.
+    """
+    turns = fetch.search_cap(target, max_searches) * fetch.MAX_IDLE_TURNS + fetch.MAX_IDLE_TURNS
+    return 20 + 2 * turns * fetch.MAX_ROUNDS
+
+
 def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
     """A checkpointer is required for interrupt(): it is what lets a paused run resume."""
     graph = StateGraph(ScoutState)
@@ -37,7 +46,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_edge(START, "intake")
     graph.add_edge("intake", "assess_clarity")
     graph.add_conditional_edges(
-        "assess_clarity", clarify.route_after_assess, ["ask_user", "plan_search"]
+        "assess_clarity", clarify.route_after_assess, ["ask_user", "plan_search", END]
     )
     graph.add_edge("ask_user", "assess_clarity")
     graph.add_edge("plan_search", "fetch_agent")

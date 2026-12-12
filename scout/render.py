@@ -66,6 +66,7 @@ def _run_notes(notes: dict) -> list[str]:
     lines += [f"Search: {line}" for line in notes["searches"]]
     lines += [f"No saved response: {line}" for line in notes["replay_misses"]]
     lines += [f"Problem: {line}" for line in notes["errors"]]
+    lines += [f"Fallback: {line}" for line in notes["fallbacks"]]
     lines += _models(notes["model_used"])
     return _bullets(lines)
 

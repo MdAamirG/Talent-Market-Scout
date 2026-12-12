@@ -10,7 +10,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.types import Send
 from pydantic import ValidationError
 
-from scout import llm, metrics, recorder, relevance
+from scout import fallbacks, llm, metrics, recorder, relevance
 from scout.nodes.analyse import batches
 from scout.nodes.trace import logged
 from scout.schemas import Broadening, SearchPlan
@@ -29,22 +29,21 @@ MAX_SEARCHES = 4  # per round, unless the target needs more pages than that
 MAX_ROUNDS = 3  # the first fetch and at most two retries
 MAX_IDLE_TURNS = 2  # one chance to choose again after a turn that ran nothing
 ALREADY_SEARCHED = "Already searched: see earlier result."
+MAX_FAILED_SEARCHES = 2  # a failure can cost three live calls, so stop before an outage drains them
+PYTHON_CHOICE = "python"  # marks a search that Python chose because the model could not
 FILTERS = ("what_exclude", "category")
-# What a model may write as the place when it means the whole country.
-WHOLE_COUNTRY = {
-    "in": {"india"},
-    "us": {"us", "usa", "united states"},
-    "gb": {"uk", "united kingdom"},
-}
 _tool_node = ToolNode([search_jobs])
 
 PLAN_SYSTEM = """You plan a job-board search. Give the job title asked for, plus up to 3 other
 titles employers use for exactly the same job, most common first; the place to search; and its
 two-letter country code. Never list a neighbouring job: every posting with a listed title will be
-counted as the job asked for. For example, a Business Analyst is not a Data Analyst."""
+counted as the job asked for. For example, a Business Analyst is not a Data Analyst, and a Branch
+Manager is not a General Manager. If the job names a technology, every title must name it too: a
+Systems Engineer is not a Rust Developer. If you know no other name, give only the one asked for."""
 
 BROADEN_SYSTEM = """A job-board search found too few postings. Suggest up to 3 more job titles for
-the same job: close synonyms only, never a different job. If the place is a city, also name the
+the same job: close synonyms only, never a different job. A technology named in the job title must
+be in every synonym. Suggest none if there is no true synonym. If the place is a city, also name the
 state or region that contains it; leave that empty if the place is a state, region or country."""
 
 AGENT_SYSTEM = """You collect job postings with the search_jobs tool. Live searches are costly.
@@ -67,7 +66,7 @@ def search_cap(target: int, lowered_to: int | None = None) -> int:
 
 def settle_place(where: str, country: str) -> str:
     """The place every search will send. Replay matches exact text, so prefer a saved spelling."""
-    if where.strip().lower() in WHOLE_COUNTRY.get(country, set()):
+    if where.strip().lower() in relevance.WHOLE_COUNTRY.get(country, set()):
         return ""
     if where and not recorder.live_mode():
         for saved in recorder.saved_searches(SOURCE):
@@ -85,13 +84,19 @@ def plan_search(state: ScoutState) -> dict:
         ("system", PLAN_SYSTEM),
         ("human", f"Hiring need: {state['hiring_request']}\nAssumed: {state['assumptions']}"),
     ]
-    plan: SearchPlan = llm.ask(llm.structured(SearchPlan), messages, "plan_search", calls)
+    notes: list[str] = []
+    try:
+        plan: SearchPlan = llm.ask(llm.structured(SearchPlan), messages, "plan_search", calls)
+    except Exception as error:
+        plan = fallbacks.template_plan(state["hiring_request"])
+        notes.append(fallbacks.note("Planning", error, "the role and place as asked were searched"))
+    plan.title_variants = plan.title_variants or [state["hiring_request"]["role"]]
     plan.target_n = state["target_n"]  # a run setting, not the model's choice
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
     plan.country = plan.country.lower()  # the model sometimes answers "IN"
     plan.where = settle_place(plan.where, plan.country)
     logger.info("   plan=%s", plan.model_dump())
-    return {"search_plan": plan.model_dump(), "models_used": calls}
+    return {"search_plan": plan.model_dump(), "models_used": calls, "fallbacks": notes}
 
 
 def _opening(state: ScoutState) -> list:
@@ -127,8 +132,28 @@ def fetch_agent(state: ScoutState) -> dict:
         }
     history = state.get("messages", []) + opening
     calls: list[dict] = []
-    reply = llm.ask(llm.chat_with_tools([search_jobs]), history, "fetch_agent", calls)
-    return update | {"messages": opening + [reply], "models_used": calls}
+    notes: list[str] = []
+    try:
+        reply = llm.ask(llm.chat_with_tools([search_jobs]), history, "fetch_agent", calls)
+    except Exception as error:
+        reply = _python_search(state)
+        action = (
+            f"Python searched page 1 of '{reply.tool_calls[0]['args']['title']}'"
+            if reply.tool_calls
+            else "no search was left to make"
+        )
+        notes.append(fallbacks.note("The search model", error, action))
+    return update | {"messages": opening + [reply], "models_used": calls, "fallbacks": notes}
+
+
+def _python_search(state: ScoutState) -> AIMessage:
+    """Page 1 of the first planned title not yet searched, sent through `tools` like any other."""
+    plan = state["search_plan"]
+    for title in plan["title_variants"]:
+        if _search_key({"title": title} | _place_args(plan)) not in state.get("searched", []):
+            call = {"name": search_jobs.name, "args": {"title": title}, "id": f"python-{title}"}
+            return AIMessage(content="", tool_calls=[call], name=PYTHON_CHOICE)
+    return AIMessage(content="Nothing left to search.")
 
 
 def route_after_agent(state: ScoutState) -> str:
@@ -196,13 +221,15 @@ def tools(state: ScoutState) -> dict:
     headline, captured_at = state.get("headline_count"), state.get("captured_at", "")
     replies, results, postings, totals = [], [], [], []
     done_before, new_keys = set(state.get("searched", [])), []
+    failures, gave_up = state.get("search_failures", 0), []
 
     for call in state["messages"][-1].tool_calls:
-        if made >= cap or relevant >= target:
+        down = failures >= MAX_FAILED_SEARCHES
+        if made >= cap or relevant >= target or down:
             # Every tool call needs a reply, or the next model turn is rejected.
-            reason = (
-                "the target is reached" if relevant >= target else "the search limit is reached"
-            )
+            reason = "the search limit is reached"
+            if down or relevant >= target:
+                reason = "searches are failing" if down else "the target is reached"
             replies.append(ToolMessage(f"Skipped: {reason}.", tool_call_id=call["id"]))
             continue
         args = call["args"] | _place_args(state["search_plan"])
@@ -212,6 +239,7 @@ def tools(state: ScoutState) -> dict:
         key = _search_key(args)
         if key in done_before or key in new_keys:
             # Not run and not counted: it would only spend a call on postings we already have.
+            logger.info("   already searched, not repeated: %s", args.get("title"))
             replies.append(ToolMessage(ALREADY_SEARCHED, tool_call_id=call["id"]))
             continue
         if key:
@@ -225,6 +253,10 @@ def tools(state: ScoutState) -> dict:
         if not result:  # the model sent arguments the tool could not accept
             continue
         results.append(result)
+        if result["status"] == "error":
+            failures += 1
+            if failures == MAX_FAILED_SEARCHES:
+                gave_up.append(f"Searching stopped after {failures} failed searches.")
         if result["status"] not in ("live", "replay"):
             continue
 
@@ -254,23 +286,28 @@ def tools(state: ScoutState) -> dict:
         "round_searches": made,
         "idle_turns": 0 if made > state["round_searches"] else state.get("idle_turns", 0) + 1,
         "searched": new_keys,
+        "search_failures": failures,
         "relevant_count": relevant,
         "headline_count": headline,
         "total_counts": totals,
         "captured_at": captured_at,
         "searches": [r["search"] for r in results if r["status"] in ("live", "replay")],
         "replay_misses": [r["search"] for r in results if r["status"] == "miss"],
-        "errors": [f"{r['search']}: {r['error']}" for r in results if r["status"] == "error"],
+        "errors": [f"{r['search']}: {r['error']}" for r in results if r["status"] == "error"]
+        + gave_up,
     }
 
 
 def route_after_tools(state: ScoutState) -> str:
-    """End the round at the target or the search limit, or when the model stops finding new ones."""
+    """End the round at the target or the search limit, or when another turn cannot help."""
+    last_turn = next(m for m in reversed(state["messages"]) if isinstance(m, AIMessage))
     cap = search_cap(state["target_n"], state.get("max_searches"))
     done = (
         state["relevant_count"] >= state["target_n"]
         or state["round_searches"] >= cap
         or state["idle_turns"] >= MAX_IDLE_TURNS
+        or state["search_failures"] >= MAX_FAILED_SEARCHES
+        or last_turn.name == PYTHON_CHOICE  # the model that just failed is not asked again
     )
     return "dedupe_filter" if done else "fetch_agent"
 
@@ -291,7 +328,8 @@ def dedupe_filter(state: ScoutState) -> dict:
 def route_after_filter(state: ScoutState) -> str | list[Send]:
     """The enough-or-broaden edge (at most two retries), then one Send per batch."""
     postings = state["postings"]
-    if len(postings) < metrics.ENOUGH and state["fetch_attempts"] < MAX_ROUNDS:
+    can_search = state["search_failures"] < MAX_FAILED_SEARCHES
+    if len(postings) < metrics.ENOUGH and state["fetch_attempts"] < MAX_ROUNDS and can_search:
         return "broaden_plan"
     if not postings:
         return "compute_metrics"  # an empty list of Sends would end the run with no brief
@@ -329,7 +367,13 @@ def broaden_plan(state: ScoutState) -> dict:
     )
     calls: list[dict] = []
     messages = [("system", BROADEN_SYSTEM), ("human", human)]
-    suggestion = llm.ask(llm.structured(Broadening), messages, "broaden_plan", calls)
+    notes: list[str] = []
+    try:
+        suggestion = llm.ask(llm.structured(Broadening), messages, "broaden_plan", calls)
+    except Exception as error:  # widen without new titles, using what the postings say
+        state_name = fallbacks.parent_area(state["postings"], plan["where"]) if retry == 2 else ""
+        suggestion = Broadening(extra_titles=[], containing_state=state_name)
+        notes.append(fallbacks.note("Naming wider searches", error, "no titles were added"))
     plan, change = widen(plan, retry, suggestion)
     logger.info("   retry %d: %s", retry, change)
     return {
@@ -337,4 +381,5 @@ def broaden_plan(state: ScoutState) -> dict:
         "widenings": [f"Retry {retry}: {change}."],
         "messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES)],
         "models_used": calls,
+        "fallbacks": notes,
     }
