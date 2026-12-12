@@ -35,6 +35,9 @@ Each folder holds `brief.json`, `brief.md` and `questions.md` (the questions ask
 
 - [samples/clear_data-analyst_bangalore/](samples/clear_data-analyst_bangalore/): a clear request, so no
   pause.
+- [samples/ambiguous_engineer_texas/](samples/ambiguous_engineer_texas/): "Engineer, Texas" pauses to ask
+  what kind of engineer and which city. Recorded live, then regenerated from those saved responses after
+  two fixes, so `questions.md` shows the questions as worded on the replay.
 - [samples/edge_niche_rust_kochi/](samples/edge_niche_rust_kochi/): an edge case. "Developer, Kochi"
   pauses to ask what kind, finds nothing, broadens twice (90 days, then all of Kerala) and ends with a
   "no data" brief. It was recorded before two fixes and shows both bugs: "Senior" went into the search

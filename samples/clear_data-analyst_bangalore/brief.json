@@ -1,5 +1,5 @@
 {
-  "summary": "This talent market brief analyses 64 relevant postings for Data Analyst within 30 km of Bangalore out of 65 total. Disclosed median pay is ₹12.8 lakh a year, with the middle half ranging from ₹11.0 lakh to ₹15.6 lakh. Top hiring companies include Eurofins GSC IT DC, BlackRock, and JPMorganChase.",
+  "summary": "This talent market brief analyses 64 relevant Data Analyst postings within 30 km of Bangalore, where the median disclosed pay is ₹12.8 lakh a year. Top hiring companies include Eurofins GSC IT DC, BlackRock, and JPMorganChase, with SQL and Python being the most frequently named skills. Overall, the hiring outlook is favourable for recruiters in this region.",
   "insights": [
     {
       "dimension": "demand",
@@ -94,13 +94,14 @@
       "text": "Skills named most within 30 km of Bangalore: SQL (named in at least 6 of 64), Python (named in at least 3 of 64), Planview (named in at least 2 of 64), Power BI (named in at least 2 of 64), Spark (named in at least 2 of 64). Adzuna cuts descriptions short, so real shares are likely higher.",
       "area": "within 30 km of Bangalore",
       "confidence": "Low",
-      "n_postings": 13,
+      "n_postings": 14,
       "evidence_ids": [
         "5983734064",
         "5996767200",
         "5964774530",
         "5972408749",
         "6000805227",
+        "5991319463",
         "5993596793",
         "5967974292",
         "5996255177",
@@ -276,7 +277,7 @@
   },
   "hiring_outlook": {
     "label": "Favourable",
-    "reason": "The hiring outlook is Favourable as 65 postings match the main title and 36% were posted in the last 7 days.",
+    "reason": "Favourable: score 1 of 5, where more points mean harder hiring. 65 postings match the main title (0 pt), 36% were posted in the last 7 days (0 pt), the top 5 employers hold 17% (1 pt), too few titles state a level to score seniority (0 pt).",
     "confidence": "High"
   },
   "run_notes": {
@@ -309,7 +310,7 @@
     "pay_unreadable": 0,
     "outliers_removed": 0,
     "pay_note": "Pay is thin: only 6 posting(s) disclose a usable salary.",
-    "postings_naming_skill": 13,
+    "postings_naming_skill": 14,
     "skills_rejected": 0,
     "keyword_fallback_postings": 0,
     "postings_without_extraction": 0,
