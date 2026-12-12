@@ -58,6 +58,17 @@ class SearchPlan(BaseModel):
     country: str = Field(description="Two-letter country code")
     max_days_old: Literal[30, 60, 90] = 30
     target_n: int = Field(default=100, description="Set by the program; leave unchanged")
+    state: str = Field(default="", description="Set by the program; leave empty")
+
+
+class Broadening(BaseModel):
+    """Names the model supplies when too few postings were found. Python decides how to use them."""
+
+    extra_titles: list[str] = Field(description="Up to 3 close synonyms of the job title")
+    containing_state: str = Field(
+        default="",
+        description="State or region containing the city; empty if the place is not a city",
+    )
 
 
 class TotalCount(BaseModel):
@@ -81,6 +92,9 @@ class RunNotes(BaseModel):
     headline_count: int | None  # matches for the main title in the place asked for
     total_counts: list[TotalCount]
     fetch_attempts: int
+    widenings: list[str]  # what each retry changed
+    excluded_count: int  # postings dropped by the title rule
+    excluded_titles: list[str]  # a few of them, so the rule can be checked
     searches: list[str]
     replay_misses: list[str]
     errors: list[str]

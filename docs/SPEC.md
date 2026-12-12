@@ -87,7 +87,8 @@ headline, the brief says demand may be understated under the main title.
 2. Wider place: city → state, or state → country. A country-wide search only adds titles.
 
 Python picks the lever. The model supplies the new titles and the area name. Earlier postings are
-kept. `broaden_plan` clears the fetch messages.
+kept. `broaden_plan` clears the fetch messages. On every search the `tools` node sets the place and
+age window from the plan, so the model chooses only titles, pages and filters.
 
 ### 3.5 Replay
 

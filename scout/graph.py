@@ -2,6 +2,7 @@
 
 START -> intake -> assess_clarity -> (ask_user -> assess_clarity)* -> plan_search
       -> fetch_agent <-> tools -> dedupe_filter -> write_brief -> END
+dedupe_filter -> broaden_plan -> fetch_agent while too few postings are relevant (two retries).
 """
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -23,7 +24,8 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         fetch.plan_search,
         fetch.fetch_agent,
         fetch.tools,
-        brief.dedupe_filter,
+        fetch.dedupe_filter,
+        fetch.broaden_plan,
         brief.write_brief,
     ):
         graph.add_node(node.__name__, node)
@@ -37,6 +39,9 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_edge("plan_search", "fetch_agent")
     graph.add_conditional_edges("fetch_agent", fetch.route_after_agent, ["tools", "dedupe_filter"])
     graph.add_conditional_edges("tools", fetch.route_after_tools, ["fetch_agent", "dedupe_filter"])
-    graph.add_edge("dedupe_filter", "write_brief")
+    graph.add_conditional_edges(
+        "dedupe_filter", fetch.route_after_filter, ["broaden_plan", "write_brief"]
+    )
+    graph.add_edge("broaden_plan", "fetch_agent")
     graph.add_edge("write_brief", END)
     return graph.compile(checkpointer=checkpointer or MemorySaver())

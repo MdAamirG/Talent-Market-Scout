@@ -309,3 +309,9 @@
 - **Context:** later rounds widen the place or the age window, so their totals answer a different question.
 - **Chosen:** the headline is the total of a first-round search for the main title, in the requested place, 30 days, unfiltered. If no such search returns data, the headline is unavailable rather than borrowed from another search.
 - **Trade-off:** a replay miss on that one search leaves the brief without a headline figure.
+
+## Python sets the place and age window on every search
+- **Context:** broadening changes the plan, but a model could still search the old place, and the brief would then claim a widening that never happened.
+- **Options:** tell the model in the prompt; override the place and age in the `tools` node.
+- **Chosen:** the `tools` node writes `where`, `country`, `max_days_old` and the state fields from the plan into every call. The model chooses titles, pages and filters.
+- **Trade-off:** the model cannot try a different place or age on its own, even if that would help.

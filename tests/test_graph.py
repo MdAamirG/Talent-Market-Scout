@@ -6,8 +6,8 @@ from langgraph.types import Command
 
 from scout import llm, recorder
 from scout.graph import build_graph
-from scout.nodes.fetch import search_cap
-from scout.schemas import ClarityAssessment, HiringRequest, SearchPlan
+from scout.nodes.fetch import search_cap, widen
+from scout.schemas import Broadening, ClarityAssessment, HiringRequest, SearchPlan
 
 CONFIG = {"configurable": {"thread_id": "test"}, "recursion_limit": 40}
 ITEM = {"id": "1", "title": "Data Analyst", "company": {"display_name": "Acme"}}
@@ -30,13 +30,14 @@ def saved_search(tmp_path, monkeypatch):
 
 
 class Script:
-    """Stands in for a model: returns the queued replies in order."""
+    """Stands in for a model: returns the queued replies in order, then the default."""
 
-    def __init__(self, *replies):
+    def __init__(self, *replies, default=None):
         self.replies = list(replies)
+        self.default = default
 
     def invoke(self, _messages):
-        return self.replies.pop(0)
+        return self.replies.pop(0) if self.replies else self.default
 
 
 def assessment(clear: bool, role: str = "Data Analyst") -> ClarityAssessment:
@@ -52,10 +53,14 @@ def search_call(number: int, what: str = "data analyst") -> dict:
     return {"name": "search_jobs", "args": args, "id": f"call-{number}"}
 
 
-def use_script(monkeypatch, assessments: list, agent_turns: list) -> None:
+def use_script(monkeypatch, assessments: list, agent_turns: list, broadenings=()) -> None:
     plan = SearchPlan(title_variants=["data analyst"], where="bangalore", country="in")
-    structured = {ClarityAssessment: Script(*assessments), SearchPlan: Script(plan)}
-    agent = Script(*agent_turns)
+    structured = {
+        ClarityAssessment: Script(*assessments),
+        SearchPlan: Script(plan),
+        Broadening: Script(*broadenings, default=Broadening(extra_titles=[])),
+    }
+    agent = Script(*agent_turns, default=done())
     monkeypatch.setattr(llm, "structured", lambda schema: structured[schema])
     monkeypatch.setattr(llm, "chat_with_tools", lambda tools: agent)
 
@@ -103,6 +108,7 @@ def test_search_cap_and_replay_misses(monkeypatch):
     result = build_graph().invoke({"request": "Data Analyst, Bangalore"}, CONFIG)
     notes = result["brief"]["run_notes"]
     assert len(notes["replay_misses"]) == 4
+    assert notes["fetch_attempts"] == 3  # two retries, then it gives up
     assert notes["postings_analysed"] == 0
     assert result["brief"]["summary"].startswith("No data")
 
@@ -130,3 +136,55 @@ def test_round_stops_at_the_target_and_first_search_is_unfiltered(monkeypatch):
     assert notes["headline_count"] == 900  # the filters were removed, so the saved search matched
     assert notes["postings_analysed"] == 30
     assert len(notes["searches"]) == 1 and notes["replay_misses"] == []  # the second was skipped
+    assert notes["fetch_attempts"] == 1 and notes["widenings"] == []  # enough, so no retry
+
+
+def turn(number: int, title: str) -> AIMessage:
+    return AIMessage(content="", tool_calls=[search_call(number, what=title)])
+
+
+def test_each_retry_pulls_its_own_lever(monkeypatch):
+    older = SEARCH | {"title_only": "mis executive", "max_days_old": 90}
+    widened = SEARCH | {"where": "", "max_days_old": 90}
+    widened |= {"location0": "India", "location1": "Karnataka"}
+    for number, params in ((2, older), (3, widened)):
+        advert = {
+            "id": str(number),
+            "title": "MIS Executive",
+            "company": {"display_name": f"C{number}"},
+        }
+        recorder.save("adzuna", params, {"count": number, "results": [advert]}, [])
+
+    # The model keeps asking for Bangalore; Python sets the place and age from the plan.
+    turns = [turn(1, "data analyst"), done(), turn(2, "mis executive"), done()]
+    turns += [turn(3, "data analyst"), done()]
+    broadenings = [
+        Broadening(extra_titles=["MIS Executive", "Data Analyst"]),
+        Broadening(extra_titles=[], containing_state="Karnataka"),
+    ]
+    use_script(monkeypatch, [assessment(clear=True)], turns, broadenings)
+    result = build_graph().invoke({"request": "Data Analyst, Bangalore"}, CONFIG)
+    notes = result["brief"]["run_notes"]
+
+    assert notes["widenings"] == [
+        "Retry 1: added titles MIS Executive; posting age 30 -> 90 days.",
+        "Retry 2: no new titles; widened bangalore to Karnataka.",
+    ]
+    assert notes["replay_misses"] == []
+    assert notes["postings_analysed"] == 3  # earlier rounds are kept
+    assert notes["headline_count"] == 7  # still the first round's figure
+    assert [p["search_area"] for p in result["postings"]] == ["bangalore", "bangalore", "Karnataka"]
+
+
+@pytest.mark.parametrize(
+    ("where", "state", "new_where", "new_state"),
+    [
+        ("bangalore", "Karnataka", "", "Karnataka"),  # city to state
+        ("Kerala", "", "", ""),  # state to country
+        ("", "Karnataka", "", ""),  # already country-wide
+    ],
+)
+def test_second_retry_widens_one_step(where, state, new_where, new_state):
+    plan = SearchPlan(title_variants=["data analyst"], where=where, country="in").model_dump()
+    wider, _ = widen(plan, 2, Broadening(extra_titles=[], containing_state=state))
+    assert (wider["where"], wider["state"]) == (new_where, new_state)

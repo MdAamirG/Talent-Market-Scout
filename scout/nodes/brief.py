@@ -1,15 +1,8 @@
-"""Clean the postings and write the brief. Analysis and insights arrive in Phase 2."""
+"""Write the brief. Analysis and insights arrive in Phase 2."""
 
-from scout import relevance
 from scout.nodes.trace import logged
 from scout.schemas import MarketBrief, RunNotes
 from scout.state import ScoutState
-
-
-@logged
-def dedupe_filter(state: ScoutState) -> dict:
-    """The same advert turns up across searches and reposts, which would inflate every count."""
-    return {"postings": relevance.dedupe(state.get("raw_postings", []))}
 
 
 @logged
@@ -36,6 +29,9 @@ def write_brief(state: ScoutState) -> dict:
             headline_count=state.get("headline_count"),
             total_counts=state.get("total_counts", []),
             fetch_attempts=state["fetch_attempts"],
+            widenings=state.get("widenings", []),
+            excluded_count=state["excluded_count"],
+            excluded_titles=state["excluded_titles"],
             searches=state.get("searches", []),
             replay_misses=state.get("replay_misses", []),
             errors=state.get("errors", []),

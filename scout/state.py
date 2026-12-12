@@ -24,7 +24,10 @@ class ScoutState(TypedDict, total=False):
     fetch_attempts: int  # fetch rounds started
     messages: Annotated[list[AnyMessage], add_messages]  # the fetch agent's tool conversation
     raw_postings: Annotated[list[dict], operator.add]  # every Posting returned, with duplicates
-    postings: list[dict]  # deduplicated Postings
+    postings: list[dict]  # the relevant Postings, without duplicates
+    excluded_count: int  # postings dropped by the title rule
+    excluded_titles: list[str]  # a few examples of them
+    widenings: Annotated[list[str], operator.add]  # what each retry changed
     round_searches: int  # searches made in the current round
     relevant_count: int  # relevant postings so far, after duplicates
     headline_count: int | None  # Adzuna's total for the main title in the place asked for
