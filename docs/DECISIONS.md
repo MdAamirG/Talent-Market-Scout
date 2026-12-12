@@ -435,4 +435,16 @@
 - **Context:** the 30 km radius went to every search with a place, so "Texas" would have been a circle around the middle of the state.
 - **Options:** the radius everywhere; `where` without a radius (Adzuna still defaults to 5 km); `location0`/`location1`.
 - **Chosen:** the planner says whether the place is a city. A state is sent as `location0`/`location1`, as a widened state already is.
-- **Trade-off:** this relies on the planner's answer, and the `location` form has returned postings in no recording yet.
+- **Trade-off:** this relies on the planner's answer. The statewide `location0`/`location1` form is **untested live**: the one such search recorded so far (Kerala, for a niche title) returned nothing, so it has never been seen to return a posting.
+
+## The search that found a posting says where it is
+- **Context:** the Texas run searched within 30 km of Austin, but only 28 of 90 postings named Austin. Pay, skills and employers used those 28 and were labelled "Austin", an area never searched by itself.
+- **Options:** judge every posting by its location; count everything the search for the place returned; keep a list of towns within the radius.
+- **Chosen:** postings from a search for the place asked for are in the requested place. The job's own location decides only for postings from a search widened to a state or country. A wider figure is named after the search that returned the postings, so a widening that never ran names nothing.
+- **Trade-off:** this trusts Adzuna's radius. A posting it returns from further away counts as local.
+
+## The outlook reason is the score written out
+- **Context:** a reason saying demand "remains strong" sat beside a Favourable label, which means hiring looks easy. Only its numbers were checked.
+- **Options:** template only; check the model's label; also check its numbers against the score.
+- **Chosen:** Python writes each signal with its value and points, and the total. The model may reword it, but it is kept only if it names that label and no other and has the same numbers in the same order.
+- **Trade-off:** the wording stays close to the template, and a harmless reordering is rejected.

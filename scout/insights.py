@@ -38,7 +38,11 @@ def _insight(dimension: str, text: str, area: str, level: str, ids: list[str]) -
 
 
 class Areas:
-    """The postings tagged with the requested place, and all of them, with a label for each."""
+    """The postings from the place asked for, and all of them, each set with the area it covers.
+
+    A posting is from the place asked for if the search for that place returned it, whatever town
+    the advert names. One found by a wider search counts only if its own location says so.
+    """
 
     def __init__(self, postings: list[dict], requested: str, plan: dict):
         country = plan["country"].lower()
@@ -48,24 +52,22 @@ class Areas:
         radius = plan["radius_km"] if requested else 0
         self.searched = f"within {radius} km of {requested}" if radius else self.name
         self.everyone = postings
-        self.city = [p for p in postings if relevance.location_class(p, requested) == "city"]
-        self.unclear = sum(
-            relevance.location_class(p, requested) == "unclear" for p in self.everyone
-        )
-        # True once broadening has moved the search beyond the place asked for.
-        self.widened = bool(plan["state"]) or bool(requested and not plan["where"])
-        all_tagged = len(self.city) == len(postings)
-        self.city_label = self.searched if all_tagged and not self.widened else self.name
-        if plan["state"]:
-            self.wider = plan["state"]
-        else:
-            self.wider = self.searched if plan["where"] else country_name
+        self.inside = [
+            p
+            for p in postings
+            if p["original_area"] or relevance.location_class(p, requested) == "city"
+        ]
+        outside = [p for p in postings if p not in self.inside]  # all from wider searches
+        self.unclear = sum(relevance.location_class(p, requested) == "unclear" for p in outside)
+        self.widened = bool(outside)
+        # Named by the search that found them: a planned search that never ran names nothing.
+        self.wider = outside[-1]["search_area"] if outside else self.searched
 
     def pick(self, count: Callable[[list[dict]], int]) -> tuple[str, list[dict], int]:
         """(area name, postings to compute over, confidence levels to drop)."""
-        enough_here = metrics.area_scope(count(self.city), count(self.everyone)) == "city"
-        if enough_here or len(self.city) == len(self.everyone):
-            return self.city_label, self.city, 0
+        enough_here = metrics.area_scope(count(self.inside), count(self.everyone)) == "city"
+        if enough_here or not self.widened:
+            return self.searched, self.inside, 0
         return self.wider, self.everyone, 1
 
 
@@ -80,12 +82,12 @@ def demand(areas: Areas, headline: int | None, counts: list[dict], title: str, d
             "from the last 30 days."
         )
     text += f" This brief analysed {len(postings)} relevant postings"
-    if len(areas.city) != len(postings):
-        text += f", {len(areas.city)} of them in {areas.name} itself"
+    if areas.widened:
+        text += f", {len(areas.inside)} of them {in_area(areas.searched)}"
     text += "."
     # The count is for the place asked for, but the evidence is every posting analysed.
     area = areas.searched
-    if areas.widened and len(areas.city) != len(postings):
+    if areas.widened:
         area, drops = areas.wider, drops + 1
     # Only first-round counts are comparable: same place, 30 days, nothing filtered.
     bigger = [
@@ -142,8 +144,9 @@ def pay(
         # The level asked for is reported here and nowhere else: it never narrows the search.
         text += f" ({asked_level} was asked for)." if asked_level else "."
     if wider:
-        local = [money(figures[p["id"]], country) for p in areas.city if p["id"] in figures]
-        text += f" In {areas.name} itself: {', '.join(local) or 'no disclosed pay'}."
+        local = [money(figures[p["id"]], country) for p in areas.inside if p["id"] in figures]
+        place = in_area(areas.searched)
+        text += f" {place[0].upper()}{place[1:]}: {', '.join(local) or 'no disclosed pay'}."
     level = metrics.confidence(len(ids), drops + wider)
     return _insight("pay", text, area, level, ids), band, summary["outliers_removed"]
 
@@ -219,10 +222,14 @@ def common_title(postings: list[dict], role: str) -> str:
     return spellings.most_common(1)[0][0]
 
 
+def _share(value: float) -> str:
+    return f"{round(100 * value)}%"
+
+
 def _outlook(
     areas: Areas, headline: int | None, recent: float, top5: float | None, drops: int
 ) -> dict:
-    """The score, plus a plain reason used if the model's wording is unavailable."""
+    """The score, plus a reason that spells it out: the model may only reword that."""
     _, base, wider = areas.pick(len)
     # Titles only, so the same postings always give the same score. The model's tags are
     # reported beside pay but never scored.
@@ -231,17 +238,24 @@ def _outlook(
     outlook = metrics.hiring_outlook(headline, len(base), recent, top5, senior, drops=drops + wider)
     if not areas.everyone:
         return outlook | {"reason": outlook["note"]}
-    signals = [
-        f"{headline:,} postings match the main title"
+    signals = {
+        "headline": f"{headline:,} postings match the main title"
         if headline is not None
         else "the total match count is unavailable",
-        f"{round(100 * recent)}% were posted in the last 7 days",
-    ]
-    if top5 is not None:
-        signals.append(f"the top five employers hold {round(100 * top5)}%")
-    if senior is not None:
-        signals.append(f"{round(100 * senior)}% of titles stating a level are senior")
-    reason = f"Demand signals: {'; '.join(signals)}."
+        "recent": f"{_share(recent)} were posted in the last 7 days",
+        "top5": f"the top 5 employers hold {_share(top5)}"
+        if top5 is not None
+        else "no employer is named",
+        "senior": f"{_share(senior)} of titles stating a level are senior"
+        if senior is not None
+        else "too few titles state a level to score seniority",
+    }
+    points = outlook["breakdown"]
+    listed = ", ".join(f"{text} ({points[name]} pt)" for name, text in signals.items())
+    reason = (
+        f"{outlook['label']}: score {outlook['points']} of 5, where more points mean harder "
+        f"hiring. {listed}."
+    )
     if outlook["note"]:
         reason += f" Note: {outlook['note']}."
     return outlook | {"reason": reason}
@@ -298,8 +312,8 @@ def build(state: dict) -> dict:
         "outlook": _outlook(areas, headline, recent, top5, drops),
         "notes": {
             "search_area": areas.searched,
-            "postings_in_place": len(areas.city),
-            "postings_outside_place": len(postings) - len(areas.city),
+            "postings_in_place": len(areas.inside),
+            "postings_outside_place": len(postings) - len(areas.inside),
             "location_unclear": areas.unclear,
             "pay_rules": dict(Counter(rule for value, rule in paid.values() if value is not None)),
             "pay_unreadable": sum(

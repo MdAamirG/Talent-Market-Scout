@@ -26,6 +26,9 @@ class Posting(BaseModel):
     category: str | None = None
     fetch_round: int = Field(default=1, description="Which fetch round found it")
     search_area: str = Field(default="", description="The place that search covered")
+    original_area: bool = Field(
+        default=False, description="True if that search was for the place asked for, not wider"
+    )
 
 
 class HiringRequest(BaseModel):

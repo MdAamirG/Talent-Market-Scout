@@ -135,7 +135,7 @@ def test_niche_role_widens_to_the_state_even_without_a_model_to_name_it(monkeypa
     notes = result["brief"]["run_notes"]
     assert notes["widenings"] == [
         "Retry 1: no new titles; posting age 30 -> 90 days.",
-        "Retry 2: no new titles; widened kochi to Kerala.",
+        "Retry 2: no new titles; widened Kochi to Kerala.",
     ]
     assert notes["postings_analysed"] == 3
     assert {i["confidence"] for i in result["brief"]["insights"]} == {"Low"}

@@ -82,7 +82,9 @@ def settle_place(where: str, country: str) -> str:
         for saved in recorder.saved_searches(SOURCE):
             same = saved["country"] == country and saved["where"]
             if same and relevance.same_place(saved["where"], where):
-                return saved["where"]
+                # Replay ignores case, and saved text is lower case: take it only for an alias.
+                alias = saved["where"].lower() != where.strip().lower()
+                return saved["where"] if alias else where
     return where
 
 
@@ -226,7 +228,8 @@ def route_after_agent(state: ScoutState) -> str:
 def _area(params: dict) -> str:
     if params.get("distance"):
         return f"within {params['distance']} km of {params['where']}"
-    return params.get("location1") or params["where"] or params["country"].upper()
+    country = relevance.COUNTRY_NAMES.get(params["country"], params["country"].upper())
+    return params.get("location1") or params["where"] or country
 
 
 def _same(left: str, right: str) -> bool:
@@ -345,7 +348,15 @@ def tools(state: ScoutState) -> dict:
             continue
 
         params = result["params"]
-        tags = {"fetch_round": state["fetch_attempts"], "search_area": _area(params)}
+        plan = state["search_plan"]
+        # Not moved to a state or the whole country: retries that only add titles or days count.
+        asked = state["hiring_request"]["location"]
+        original = not plan["state"] and bool(plan["where"] or not asked)
+        tags = {
+            "fetch_round": state["fetch_attempts"],
+            "search_area": _area(params),
+            "original_area": original,
+        }
         postings += [posting | tags for posting in result["postings"]]
         captured_at = max(captured_at, result["captured_at"])
         unique = relevance.dedupe(state.get("raw_postings", []) + postings)

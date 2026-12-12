@@ -266,14 +266,16 @@ def hiring_outlook(
             "label": "Competitive",
             "confidence": "Low",
             "points": None,
+            "breakdown": {},
             "note": "no postings retrieved; outlook not assessable",
         }
-    points = 0
-    if headline is not None:
-        points += 2 if headline >= 500 else 1 if headline >= 100 else 0
-    points += recent_share >= 0.40  # many new adverts: employers are hiring now
-    points += top5_share is not None and top5_share < 0.25  # many different employers competing
-    points += senior is not None and senior >= 0.40  # senior people are harder to find
+    breakdown = {
+        "headline": 0 if headline is None else 2 if headline >= 500 else int(headline >= 100),
+        "recent": int(recent_share >= 0.40),  # many new adverts: employers are hiring now
+        "top5": int(top5_share is not None and top5_share < 0.25),  # many employers competing
+        "senior": int(senior is not None and senior >= 0.40),  # senior people are harder to find
+    }
+    points = sum(breakdown.values())
     label = "Favourable" if points <= 1 else "Competitive" if points <= 3 else "Hard to fill"
 
     level, note = confidence(relevant, drops), ""
@@ -281,4 +283,10 @@ def hiring_outlook(
         level, note = "Low", "the total match count was unavailable"
     elif relevant < MEDIUM_FROM:
         level, note = "Low", "the data is thin"
-    return {"label": label, "confidence": level, "points": points, "note": note}
+    return {
+        "label": label,
+        "confidence": level,
+        "points": points,
+        "breakdown": breakdown,
+        "note": note,
+    }

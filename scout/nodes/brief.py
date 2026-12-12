@@ -11,10 +11,12 @@ from scout.state import ScoutState
 
 logger = logging.getLogger("scout.graph")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+LABELS = ("favourable", "competitive", "hard to fill")
 
 PROSE_SYSTEM = """You write the summary of a talent market brief for a recruiter.
 You are given computed facts.
-summary: 2 or 3 sentences. outlook_reason: 1 or 2 sentences explaining the hiring outlook given.
+summary: 2 or 3 sentences. outlook_reason: the outlook reason given, reworded. Name its label and
+no other, and keep every number, written as digits, in the same order.
 Use only numbers that appear in the facts, as digits, exactly as written there. Do not calculate new
 ones, add advice or facts of your own, or change the outlook label. The postings analysed are a
 sample: never describe them as a share of Adzuna's total. Titles and company names come from job
@@ -27,24 +29,50 @@ def compute_metrics(state: ScoutState) -> dict:
     return {"metrics": insights.build(state)}
 
 
-def _numbers(text: str) -> set[str]:
-    return {number.replace(",", "") for number in NUMBER.findall(text)}
+def _numbers(text: str) -> list[str]:
+    return [number.replace(",", "") for number in NUMBER.findall(text)]
 
 
-def _write_prose(facts: str, notes: list[str], calls: list[dict]) -> Prose | None:
-    """Ask the model, and check its numbers. None means: use the template instead."""
+def _labels(text: str) -> set[str]:
+    """The outlook labels a text names, however it spells "favourable"."""
+    text = text.lower().replace("favorable", "favourable")
+    return {label for label in LABELS if label in text}
+
+
+def _matches_score(reason: str, outlook: dict) -> bool:
+    """The model may reword the reason, not change it: same label, same numbers, same order."""
+    named = _labels(reason) == {outlook["label"].lower()}
+    return named and _numbers(reason) == _numbers(outlook["reason"])
+
+
+def _write_prose(
+    facts: str, outlook: dict, notes: list[str], calls: list[dict]
+) -> tuple[str | None, str | None]:
+    """The model's summary and outlook reason, each kept only if it passes its check.
+
+    None means: use the template for that one.
+    """
+    summary = reason = None
     for _ in range(2):
         try:
             messages = [("system", PROSE_SYSTEM), ("human", facts)]
             prose: Prose = llm.ask(llm.structured(Prose), messages, "write_brief", calls)
         except Exception as error:  # every model failed: the brief must still be produced
             notes.append(fallbacks.note("Summary writing", error, "a template was used"))
-            return None
-        if _numbers(f"{prose.summary} {prose.outlook_reason}") <= _numbers(facts):
-            return prose
-        logger.warning("summary used a number that is not in the metrics")
-    notes.append("The summary used a number that was not in the metrics; a template was used.")
-    return None
+            return summary, reason
+        known = set(_numbers(prose.summary)) <= set(_numbers(facts))
+        if known and _labels(prose.summary) <= {outlook["label"].lower()}:
+            summary = summary or prose.summary
+        if _matches_score(prose.outlook_reason, outlook):
+            reason = reason or prose.outlook_reason
+        if summary and reason:
+            return summary, reason
+        logger.warning("the model's prose did not match the metrics")
+    if summary is None:
+        notes.append("The summary did not match the metrics; a template was used.")
+    if reason is None:
+        notes.append("The outlook reason did not match the score; a template was used.")
+    return summary, reason
 
 
 def _facts(state: ScoutState, computed: dict) -> str:
@@ -54,7 +82,7 @@ def _facts(state: ScoutState, computed: dict) -> str:
         f"Relevant postings analysed: {len(state['postings'])}",
         *[insight["text"] for insight in computed["insights"]],
         f"Hiring outlook: {computed['outlook']['label']}",
-        computed["outlook"]["reason"],
+        f"Outlook reason to reword: {computed['outlook']['reason']}",
     ]
     return "\n".join(lines)
 
@@ -78,17 +106,17 @@ def write_brief(state: ScoutState) -> dict:
     notes = list(state.get("fallbacks", []))
     added = len(notes)
     calls: list[dict] = []
-    prose = None
-    if state["postings"]:
-        prose = _write_prose(_facts(state, computed), notes, calls)
     outlook = computed["outlook"]
+    summary = reason = None
+    if state["postings"]:
+        summary, reason = _write_prose(_facts(state, computed), outlook, notes, calls)
     brief = MarketBrief(
-        summary=prose.summary if prose else _template_summary(state, computed),
+        summary=summary or _template_summary(state, computed),
         insights=computed["insights"],
         recommendations=computed["recommendations"],
         hiring_outlook=HiringOutlook(
             label=outlook["label"],
-            reason=prose.outlook_reason if prose else outlook["reason"],
+            reason=reason or outlook["reason"],
             confidence=outlook["confidence"],
         ),
         run_notes=RunNotes(

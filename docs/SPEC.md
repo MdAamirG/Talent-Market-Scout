@@ -121,6 +121,9 @@ becomes country-wide, and in replay mode a saved spelling of the same city (city
   Bengaluru, Kochi/Cochin, Gurgaon/Gurugram): `city`, `elsewhere`, or `unclear` when only a state or
   country is given. `unclear` counts as outside the city and is reported separately. For a state or
   country request, match that level instead.
+- A posting returned by a search for the place asked for is **in the requested place**, whatever its
+  location says (a 30 km radius reaches neighbouring towns). The location class decides only for
+  postings from a search widened to a state or country.
 
 ## 5. Per-posting analysis
 
@@ -162,10 +165,10 @@ against `skills_aliases.py` is used and recorded.
 
 ### 6.2 Area rule
 
-Pay, skills and employers use city postings when there are at least 5 of them (pay: 5 disclosed
-salaries; skills: 5 postings naming a skill). Otherwise list the city figures and compute over the
-widened area, city included, if it has at least 5, labelled with that area. If neither has 5, say so
-and list what there is.
+Pay, skills and employers use the postings in the requested place when there are at least 5 of them
+(pay: 5 disclosed salaries; skills: 5 postings naming a skill), or when no wider search returned any
+other. Otherwise list the local figures and compute over every posting, labelled with the area of the
+wider search that returned the rest. A figure is never labelled with an area that was not searched.
 
 ### 6.3 Other figures
 
@@ -195,6 +198,7 @@ Downgrades add up and stop at Low. Keyword-fallback skills are always Low.
 | Senior share of titles stating a level (read in Python), only if at least half do | 40% or more: 1 |
 
 0 to 1 **Favourable**, 2 to 3 **Competitive**, 4 to 5 **Hard to fill**. Always one of the three.
+The reason lists the total, then each signal with its value and points.
 Under 10 relevant postings: tag Low, and the reason says the data is thin. With none: "Competitive",
 Low, "no postings retrieved; outlook not assessable".
 
@@ -213,6 +217,9 @@ Low, "no postings retrieved; outlook not assessable".
 - The model writes only `summary` (2 to 3 sentences) and the outlook reason, through
   `with_structured_output`. Python checks every number in that prose against preformatted metric
   strings. On a mismatch, retry once, then use a template sentence. No postings: no model call.
+- The outlook reason is the score written out. The model may reword it, but it must name the computed
+  label and no other, with the same numbers in the same order. A summary naming another label is
+  rejected too. Each falls back to its template on its own.
 - `render.py` produces Markdown with a confidence tag per insight and the first 5 evidence links, URL
   query strings removed. The JSON keeps every ID.
 

@@ -219,6 +219,8 @@ def test_each_retry_pulls_its_own_lever(monkeypatch):
     assert notes["headline_count"] == 7  # still the first round's figure
     near = "within 30 km of bangalore"
     assert [p["search_area"] for p in result["postings"]] == [near, near, "Karnataka"]
+    # Adding days keeps the search on the place asked for; moving to the state does not.
+    assert [p["original_area"] for p in result["postings"]] == [True, True, False]
 
 
 @pytest.mark.parametrize(

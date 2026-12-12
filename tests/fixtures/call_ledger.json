@@ -112,5 +112,31 @@
    "title_only": "senior rust developer",
    "where": ""
   }
+ },
+ {
+  "at": "2026-12-12T20:01:35+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "us",
+   "distance": 30,
+   "max_days_old": 30,
+   "page": 1,
+   "results_per_page": 50,
+   "title_only": "software engineer",
+   "where": "austin"
+  }
+ },
+ {
+  "at": "2026-12-12T20:01:42+00:00",
+  "source": "adzuna",
+  "params": {
+   "country": "us",
+   "distance": 30,
+   "max_days_old": 30,
+   "page": 2,
+   "results_per_page": 50,
+   "title_only": "software engineer",
+   "where": "austin"
+  }
  }
 ]
