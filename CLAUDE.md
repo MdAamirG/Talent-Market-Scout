@@ -54,13 +54,13 @@ START → intake → assess_clarity ─(clear)→ plan_search → fetch_agent �
                       │(unclear)                              ↓
                    ask_user [interrupt] ──→ assess_clarity   dedupe_filter
                                                               ↓
-                                     enough? ─(no & attempts<2)→ broaden_plan → fetch_agent
-                                        │(yes or attempts used)
+                              relevant < 30? ─(yes & retries<2)→ broaden_plan → fetch_agent
+                                        │(no, or retries used)
                                      fan out with Send → analyse_batch (parallel)
                                         ↓
                                      compute_metrics (pure Python) → write_brief → END
 ```
-Optional (only if time): `approve_plan` interrupt after `plan_search`.
+There is no plan-approval pause (cut for time).
 
 ### Rules
 - `ask_user` contains ONLY the `interrupt()` call and state update. No LLM calls in it — the node
@@ -68,35 +68,43 @@ Optional (only if time): `approve_plan` interrupt after `plan_search`.
 - Clarification loop: at most 2 rounds. After that, proceed with explicit assumptions recorded in
   `assumptions` and shown in run notes. Handle vague answers ("anything", "idk") this way.
 - Skip the pause entirely if the request is clear.
-- `fetch_agent`: LLM bound to `search_jobs`; cap tool calls per attempt (e.g. 6). Plan gives title
-  variants; the model decides which to call and how many pages.
+- `fetch_agent`: LLM bound to `search_jobs`; at most 4 searches per round, or `ceil(target/50) + 1` when
+  the target is above 200. Plan gives title variants; the model decides which to call and how many
+  pages. Searches run one at a time (the call ledger is not thread-safe).
+- Fetch target: 100 relevant postings by default (`--target`, minimum 30), held as `target_n` in
+  `SearchPlan`. A round stops when it is reached.
 - Dedupe by (`source`, `id`), then by normalised (title, company, city).
-- Relevance filter: drop postings whose title clearly doesn't match the role (simple keyword/LLM check).
-- "Enough" threshold: target e.g. 40 relevant postings (document the choice). Broadening = more title
-  variants, wider location (city → state/country), larger `max_days_old`.
+- Relevance filter: a Python title rule. The normalised title must contain all words of the role or of
+  a title variant.
+- "Enough" threshold: 30 relevant postings, the same constant as the High-confidence bar. Broadening is
+  fixed: retry 1 adds titles and allows 90 days; retry 2 widens city → state → country.
 - If still too few after 2 retries: continue and say so in the brief + lower confidence.
 - If zero postings or the API is down: end gracefully with a brief that says no data, not a crash.
 
 ## State (fields to document in README)
 request, clarification_qa (list of {question, answer}), clarify_rounds, assumptions,
 search_plan, fetch_attempts, raw_postings (operator.add reducer), postings (deduped),
-total_available (Adzuna `count`), batch_results (operator.add reducer, for Send fan-in),
-metrics, brief, errors.
+headline_count and total_counts (Adzuna `count`), batch_results (operator.add reducer, for Send
+fan-in), metrics, models_used, brief, errors.
 
 ## LLM setup (free tiers only)
 - Primary: `GEMINI_MODEL=gemini-3.8-flash` via `langchain-google-genai`.
 - Fallbacks via `.with_fallbacks([...])`: `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` → OpenRouter free
   model or NVIDIA NIM (OpenAI-compatible via `langchain-openai` with base_url).
 - Gemini calls use a low thinking level. Do not set `temperature`, `top_p` or `top_k`.
-- `InMemoryRateLimiter` from `langchain_core.rate_limiters`, ~4 requests/min for Gemini.
+- `InMemoryRateLimiter` from `langchain_core.rate_limiters`, `LLM_RPM` requests/min (default 4).
+- Daily quota: `gemini-3.8-flash` allows only 20 free requests per day. See `docs/SPEC.md` section 13.
 - Structured output retries: on validation error retry once, then fall back to next model.
 - Dev-only: `set_llm_cache(SQLiteCache(".cache.db"))` behind an env flag `SCOUT_CACHE=1` (LLM responses
   only; job responses use fixtures).
 - Skill extraction last resort: keyword matching against `skills_aliases.py`, tagged Low confidence.
-- Keep total LLM calls per run around 8–10. Batch size ~75 postings (Adzuna snippets are short).
+- Keep total LLM calls per run around 8–10; the 250-posting demo takes about 13. Always fan out with
+  Send, in batches of 75.
+- A model failure degrades the run with a Python fallback; stop only when there is no usable role.
 
 ## Jobs data
-- Adzuna is the only source for now, capped at 25 live calls in total (not per run).
+- Adzuna is the only source for now, capped at 25 live calls in total (not per run). Samples use at
+  most 12 of the remaining 23; at least 11 are kept for the interview (`docs/SPEC.md` section 12).
 - Every live response is saved to `tests/fixtures/` (committed). Replay is the default; live calls
   happen only with `SCOUT_LIVE=1`.
 - Record mode: with `SCOUT_LIVE=1`, every query the model makes is saved under its exact parameters,
@@ -114,7 +122,9 @@ metrics, brief, errors.
 
 ## Adzuna
 - Endpoint: `https://api.adzuna.com/v1/api/jobs/{country}/search/{page}` with `app_id`, `app_key`,
-  `what`, `where`, `results_per_page` (≤50), `max_days_old`. Country codes: `in`, `us`, `gb`, ...
+  `title_only`, `where` (or `location0`/`location1` for a widened state), `results_per_page=50`,
+  `max_days_old`, optionally `what_exclude` and `category` (never on the first search). Country codes:
+  `in`, `us`, `gb`, ...
 - VERIFY field names with one real call before building on them (expected: id, title,
   company.display_name, location.display_name, location.area, description (truncated snippet),
   created, salary_min, salary_max, salary_is_predicted, contract_time, redirect_url, category.label,
@@ -124,22 +134,29 @@ metrics, brief, errors.
   model on final failure instead of raising.
 
 ## Metrics rules (metrics.py, unit-tested)
-- Salary: use only non-predicted. Midpoint of min/max (or the single value). Infer period from
-  magnitude per currency (e.g. INR < 2,00,000 → monthly ×12; USD < 200 → hourly ×2080). Drop outliers
-  outside 1.5×IQR. Report median, P25, P75, n_disclosed, disclosure share. One currency + annual period.
-- Skills: canonicalise via alias map (Postgres→PostgreSQL, JS→JavaScript, MS Excel→Excel, PowerBI→Power BI,
-  ...), lowercase match, count once per posting (set per posting id). Report count and share.
-- Demand: n relevant postings, total_available, share posted in last 7/30 days, top 5 employers with counts.
-- Confidence (document in README): High if n ≥ 30, Medium 10–29, Low < 10.
-  Salary insights use n_disclosed instead of n. Downgrade one level if fetch retries were exhausted.
-- Hiring outlook (deterministic, documented as a demand-side heuristic since the API can't see supply):
-  based on total_available, recency share, employer spread and seniority mix. LLM only writes the reason.
+Full rules are in `docs/SPEC.md` section 6.
+- Salary: salary fields only, never predicted. INR period comes from a cue next to pay wording, else
+  bands: < 10,000 unusable; 10,000–99,999 monthly; 1,00,000–1,99,999 excluded; ≥ 2,00,000 annual.
+  USD/GBP < 200 is hourly. Remove 1.5×IQR outliers only with ≥ 8 figures. A band needs ≥ 5.
+- Skills: canonicalise via alias map, keep only if the posting's text says it, count once per posting.
+  Share over all relevant postings.
+- Demand: headline is the main title's `count` in the original area; other counts are labelled and never
+  summed. Top 5 employers with counts.
+- Recency: share posted in the last 7 days; 30-day share only when the 90-day window was used.
+- Area: pay, skills and employers use the city when it has ≥ 5, else a labelled wider area.
+- Confidence (document in README): High if n ≥ 30, Medium 10–29, Low < 10. Salary uses usable
+  salaries, skills use postings naming a skill. Drop one level each for retries exhausted, wider area
+  and any skill insight.
+- Hiring outlook (deterministic points score, a demand-side heuristic since the API can't see supply):
+  headline count, 7-day share, top-5 employer share, senior share. Always one of the three labels.
+  LLM only writes the reason.
 
 ## Brief schema (MarketBrief)
-summary (2–3 sentences), insights: list[Insight{text, dimension, confidence, n_postings, evidence_ids}],
-recommendations {job_title, salary_band, top_skills}, hiring_outlook {label: Favourable|Competitive|Hard to fill,
-reason}, run_notes {questions_asked, answers_given, postings_analysed, total_available, fetch_attempts,
-assumptions, errors, model_used}.
+summary (2–3 sentences), insights: list[Insight{text, dimension, area, confidence, n_postings,
+evidence_ids}], recommendations {job_title, salary_band, top_skills}, hiring_outlook {label:
+Favourable|Competitive|Hard to fill, reason, confidence}, run_notes (full list in `docs/SPEC.md`
+section 7, including models used per node). Python writes the insight sentences and recommendations;
+the LLM writes the summary and outlook reason, and Python checks their numbers.
 
 ## Phases (work in this order; each ends with a working run)
 1. Skeleton: state, schemas, graph wiring, clarify interrupt + MemorySaver, Adzuna tool with one real
@@ -149,7 +166,8 @@ assumptions, errors, model_used}.
 3. Robustness: fallback chain, rate limiter, API-failure path, edge cases
    (200+ postings, niche role like "Rust developer, Kochi", vague request "Manager, India").
 4. Streamlit UI handling the interrupt (thread_id in session_state), samples/, README, WRITEUP.md.
-5. Only if time: plan-approval interrupt, deploy to Streamlit Cloud, LangGraph Store for currency pref.
+5. Deploy to Streamlit Cloud on Monday (replay-only, key in Streamlit secrets). Plan-approval interrupt
+   and LangGraph Store are cut.
 
 ## Submission form checklist (each item is a checkbox reviewers see)
 Minimum bar (all must be true and demonstrable):
