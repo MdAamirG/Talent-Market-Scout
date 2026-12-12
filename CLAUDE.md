@@ -24,7 +24,7 @@ clever abstractions. Add short docstrings explaining *why*, not just *what*.
   skills/seniority (structured), write summary/reasons in prose.
 - Python jobs: ALL counts, medians, IQR, % disclosing pay, top employers, recency, skill frequencies,
   confidence tags, hiring outlook label.
-- Every insight carries `n_postings` and `evidence_ids` (Adzuna posting IDs).
+- Every insight carries `n_postings` and `evidence_ids` (`Posting` IDs).
 - The brief-writer LLM receives the computed metrics and is instructed to use only those numbers.
 
 ## Repo layout
@@ -32,9 +32,10 @@ clever abstractions. Add short docstrings explaining *why*, not just *what*.
 scout/
   state.py        # TypedDict/Pydantic state + reducers
   schemas.py      # Pydantic: HiringRequest, ClarityAssessment, SearchPlan, PostingExtraction,
-                  #           BatchResult, Insight, Recommendations, HiringOutlook, RunNotes, MarketBrief
+                  #           BatchResult, Insight, Recommendations, HiringOutlook, RunNotes, MarketBrief,
+                  #           Posting (source-neutral, has `source`)
   llm.py          # model factory: rate limiter + fallback chain
-  tools.py        # @tool search_jobs (Adzuna) with retry/backoff
+  tools.py        # @tool search_jobs (Adzuna) with retry/backoff, fixture replay, normaliser to Posting
   nodes/          # one file per node or grouped logically
   metrics.py      # pure functions: salary normalisation, skill canonicalisation, stats, confidence, outlook
   skills_aliases.py
@@ -69,7 +70,7 @@ Optional (only if time): `approve_plan` interrupt after `plan_search`.
 - Skip the pause entirely if the request is clear.
 - `fetch_agent`: LLM bound to `search_jobs`; cap tool calls per attempt (e.g. 6). Plan gives title
   variants; the model decides which to call and how many pages.
-- Dedupe by Adzuna `id`, then by normalised (title, company, city).
+- Dedupe by (`source`, `id`), then by normalised (title, company, city).
 - Relevance filter: drop postings whose title clearly doesn't match the role (simple keyword/LLM check).
 - "Enough" threshold: target e.g. 40 relevant postings (document the choice). Broadening = more title
   variants, wider location (city → state/country), larger `max_days_old`.
@@ -83,14 +84,27 @@ total_available (Adzuna `count`), batch_results (operator.add reducer, for Send 
 metrics, brief, errors.
 
 ## LLM setup (free tiers only)
-- Primary: Gemini Flash via `langchain-google-genai` (copy the exact model ID from AI Studio).
-- Fallbacks via `.with_fallbacks([...])`: Gemini Flash-Lite → OpenRouter free model or NVIDIA NIM
-  (OpenAI-compatible via `langchain-openai` with base_url).
+- Primary: `GEMINI_MODEL=gemini-3.8-flash` via `langchain-google-genai`.
+- Fallbacks via `.with_fallbacks([...])`: `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` → OpenRouter free
+  model or NVIDIA NIM (OpenAI-compatible via `langchain-openai` with base_url).
+- Gemini calls use a low thinking level. Do not set `temperature`, `top_p` or `top_k`.
 - `InMemoryRateLimiter` from `langchain_core.rate_limiters`, ~4 requests/min for Gemini.
 - Structured output retries: on validation error retry once, then fall back to next model.
-- Dev-only: `set_llm_cache(SQLiteCache(".cache.db"))` behind an env flag `SCOUT_CACHE=1`.
+- Dev-only: `set_llm_cache(SQLiteCache(".cache.db"))` behind an env flag `SCOUT_CACHE=1` (LLM responses
+  only; job responses use fixtures).
 - Skill extraction last resort: keyword matching against `skills_aliases.py`, tagged Low confidence.
 - Keep total LLM calls per run around 8–10. Batch size ~75 postings (Adzuna snippets are short).
+
+## Jobs data
+- Adzuna is the only source for now, capped at 25 live calls in total (not per run).
+- Every live response is saved to `tests/fixtures/` (committed). Replay is the default; live calls
+  happen only with `SCOUT_LIVE=1`.
+- Fixtures must never contain `app_id` or `app_key`, including inside URLs in the response. Strip them
+  before writing.
+- The CLI must run end to end on fixtures with no API keys.
+- Fixture replay sits inside the `@tool`, so the model still chooses the queries.
+- Keep room for JSearch: a later source is a second `@tool` with its own normaliser into a shared
+  `Posting` schema with a `source` field. Nothing downstream reads source-specific fields.
 
 ## Adzuna
 - Endpoint: `https://api.adzuna.com/v1/api/jobs/{country}/search/{page}` with `app_id`, `app_key`,
@@ -102,7 +116,6 @@ metrics, brief, errors.
 - `salary_is_predicted == "1"` means Adzuna estimated the salary → do NOT count as disclosed pay.
 - Retry with exponential backoff on 429/5xx/timeouts (tenacity). Return a clear error string to the
   model on final failure instead of raising.
-- Optional dev cache of raw responses to disk.
 
 ## Metrics rules (metrics.py, unit-tested)
 - Salary: use only non-predicted. Midpoint of min/max (or the single value). Infer period from
