@@ -13,12 +13,18 @@ from scout.nodes.analyse import batches
 from scout.nodes.trace import logged
 from scout.schemas import Broadening, SearchPlan
 from scout.state import ScoutState
-from scout.tools import CATEGORIES, RESULTS_PER_PAGE, saved_search_lines, search_jobs
+from scout.tools import CATEGORIES, RESULTS_PER_PAGE, SOURCE, saved_search_lines, search_jobs
 
 logger = logging.getLogger("scout.graph")
 MAX_SEARCHES = 4  # per round, unless the target needs more pages than that
 MAX_ROUNDS = 3  # the first fetch and at most two retries
 FILTERS = ("what_exclude", "category")
+# What a model may write as the place when it means the whole country.
+WHOLE_COUNTRY = {
+    "in": {"india"},
+    "us": {"us", "usa", "united states"},
+    "gb": {"uk", "united kingdom"},
+}
 _tool_node = ToolNode([search_jobs])
 
 PLAN_SYSTEM = """You plan a job-board search. Give the job title asked for, plus up to 3 other
@@ -48,6 +54,18 @@ def search_cap(target: int, lowered_to: int | None = None) -> int:
     return min(cap, lowered_to or cap)
 
 
+def settle_place(where: str, country: str) -> str:
+    """The place every search will send. Replay matches exact text, so prefer a saved spelling."""
+    if where.strip().lower() in WHOLE_COUNTRY.get(country, set()):
+        return ""
+    if where and not recorder.live_mode():
+        for saved in recorder.saved_searches(SOURCE):
+            same = saved["country"] == country and saved["where"]
+            if same and relevance.same_place(saved["where"], where):
+                return saved["where"]
+    return where
+
+
 @logged
 def plan_search(state: ScoutState) -> dict:
     """Decide what to search for before spending any API calls."""
@@ -60,6 +78,7 @@ def plan_search(state: ScoutState) -> dict:
     plan.target_n = state["target_n"]  # a run setting, not the model's choice
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
     plan.country = plan.country.lower()  # the model sometimes answers "IN"
+    plan.where = settle_place(plan.where, plan.country)
     logger.info("   plan=%s", plan.model_dump())
     return {"search_plan": plan.model_dump()}
 

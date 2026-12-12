@@ -58,6 +58,11 @@ def _place(name: str) -> str:
     return CITY_ALIASES.get(name, name)
 
 
+def same_place(left: str, right: str) -> bool:
+    """True for "Bangalore, Karnataka" and "Bengaluru": compare the city, allowing aliases."""
+    return _place(left.split(",")[0]) == _place(right.split(",")[0])
+
+
 def location_class(posting: dict, place: str) -> str:
     """'city', 'elsewhere' or 'unclear', judged by the job's own location, not the search."""
     wanted = _place(place.split(",")[0])

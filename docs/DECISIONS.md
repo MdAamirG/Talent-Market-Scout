@@ -327,3 +327,9 @@
 - **Options:** filter the planner's variants in Python; tighten the instruction.
 - **Chosen:** the planner is told to give only other names for the same job, with that example.
 - **Trade-off:** it relies on the model following the instruction. The excluded titles in the run notes and the searches made are the check.
+
+## Replay uses the saved spelling of the same city
+- **Context:** Python now sets the place on every search, taken from the planner. Replay matches exact text, so a plan saying "Bengaluru" or "India" would miss searches saved as "Bangalore" or country-wide.
+- **Options:** let the model set the place again; match places loosely in the recorder; settle the text once in `plan_search`.
+- **Chosen:** a country name becomes an empty place, and in replay mode a saved search's spelling is adopted when the city alias map says it is the same city. Live mode keeps the planner's spelling. The recorder still matches exactly.
+- **Trade-off:** only the listed aliases are recognised. Any other spelling is still reported as a miss.

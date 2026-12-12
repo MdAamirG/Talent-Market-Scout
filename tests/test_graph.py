@@ -9,7 +9,7 @@ from langgraph.types import Command
 from scout import llm, recorder
 from scout.graph import build_graph
 from scout.nodes.analyse import analyse_batch
-from scout.nodes.fetch import search_cap, widen
+from scout.nodes.fetch import search_cap, settle_place, widen
 from scout.schemas import (
     BatchResult,
     Broadening,
@@ -76,10 +76,12 @@ def search_call(number: int, what: str = "data analyst") -> dict:
     return {"name": "search_jobs", "args": args, "id": f"call-{number}"}
 
 
-def use_script(monkeypatch, assessments: list, agent_turns: list, broadenings=()) -> Extractor:
+def use_script(
+    monkeypatch, assessments: list, agent_turns: list, broadenings=(), where="bangalore"
+) -> Extractor:
     extractor = Extractor()
     # Upper case on purpose: a real model has returned "IN".
-    plan = SearchPlan(title_variants=["data analyst"], where="bangalore", country="IN")
+    plan = SearchPlan(title_variants=["data analyst"], where=where, country="IN")
     structured = {
         ClarityAssessment: Script(*assessments),
         SearchPlan: Script(plan),
@@ -279,3 +281,25 @@ def test_batch_falls_back_to_keywords_when_every_model_fails(monkeypatch):
     assert update["batch_results"][0]["skills"] == ["SQL", "Python"]
     assert update["batch_results"][0]["method"] == "keywords"
     assert "TimeoutError" in update["errors"][0] and "secret detail" not in update["errors"][0]
+
+
+@pytest.mark.parametrize(
+    ("planned", "saved"),
+    [
+        ("Bengaluru", "bangalore"),  # another spelling of the same city
+        ("Bangalore, Karnataka", "bangalore"),
+        ("India", ""),  # a country name means the whole country
+    ],
+)
+def test_replay_does_not_depend_on_how_the_planner_spells_the_place(monkeypatch, planned, saved):
+    recorder.save("adzuna", SEARCH | {"where": saved}, {"count": 7, "results": [ITEM]}, [])
+    use_script(monkeypatch, [assessment(clear=True)], [turn(1, "data analyst")], where=planned)
+    notes = build_graph().invoke({"request": "Data Analyst"}, CONFIG)["brief"]["run_notes"]
+    assert notes["replay_misses"] == []
+    assert notes["headline_count"] == 7
+
+
+def test_live_mode_keeps_the_planners_spelling(monkeypatch):
+    monkeypatch.setenv("SCOUT_LIVE", "1")
+    assert settle_place("Bengaluru", "in") == "Bengaluru"  # that is what will be recorded
+    assert settle_place("India", "in") == ""

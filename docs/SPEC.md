@@ -95,6 +95,9 @@ age window from the plan, so the model chooses only titles, pages and filters.
 In replay mode the fetch agent's prompt lists the saved searches, to be used only when they match the
 role and place. A miss returns the saved list and is recorded. There is no fuzzy matching.
 
+Because Python sets the place on every search, `plan_search` settles its text once: a country name
+becomes country-wide, and in replay mode a saved spelling of the same city (city alias map) wins.
+
 ## 4. Dedupe, relevance and location
 
 - Dedupe by (`source`, `id`), then (title, company, city). The first occurrence wins.
