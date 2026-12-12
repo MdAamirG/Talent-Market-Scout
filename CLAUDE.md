@@ -164,3 +164,18 @@ Before submitting: `git log -p | grep -iE "api_key|app_key|AIza"` returns nothin
 - Python 3.11+, type hints everywhere, `ruff` formatting.
 - Small, meaningful commits per step (graders read commit history).
 - Log each node's entry/exit at INFO level so the CLI run is easy to narrate in the demo.
+- Commits follow Conventional Commits: type(scope): imperative summary, referencing the issue number, e.g. feat(graph): add clarify interrupt (#3).
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues (`gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, plus `priority:must` for minimum-bar tickets. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root, decisions in `docs/DECISIONS.md`. See `docs/agents/domain.md`.
