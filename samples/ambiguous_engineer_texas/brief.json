@@ -1,5 +1,5 @@
 {
-  "summary": "This brief analyses 90 relevant Software Engineer postings within 30 km of Austin out of 459 total. The median disclosed annual pay is $156,100, with Elastic leading top advertisers. Key skills requested include Linux, C/C++, Java, Python, and TypeScript.",
+  "summary": "For Software Engineer roles within 30 km of Austin, this brief analysed 90 relevant postings out of 459 found in the last 30 days. Disclosed median pay is $156,100 a year, and the hiring outlook is Competitive. Top skills named include Linux, C/C++, Java, Python, and TypeScript.",
   "insights": [
     {
       "dimension": "demand",
@@ -375,7 +375,7 @@
   },
   "hiring_outlook": {
     "label": "Competitive",
-    "reason": "Competitive: score 2 of 5, where more points mean harder hiring. 459 postings match the main title (1 pt), 50% were posted in the last 7 days (1 pt), the top 5 employers hold 28% (0 pt), too few titles state a level to score seniority (0 pt).",
+    "reason": "Score 2 of 5 (higher = harder to hire): 459 postings in 30 days (+1), 50% posted in the last 7 days (+1), top 5 employers hold 28% (+0), seniority not scored (too few titles state a level).",
     "confidence": "High"
   },
   "run_notes": {

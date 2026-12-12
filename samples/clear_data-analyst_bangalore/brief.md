@@ -1,10 +1,10 @@
 # Talent market brief: Data Analyst, within 30 km of Bangalore
 
-This talent market brief analyses 64 relevant Data Analyst postings within 30 km of Bangalore, where the median disclosed pay is ₹12.8 lakh a year. Top hiring companies include Eurofins GSC IT DC, BlackRock, and JPMorganChase, with SQL and Python being the most frequently named skills. Overall, the hiring outlook is favourable for recruiters in this region.
+For Data Analyst roles within 30 km of Bangalore, 64 relevant postings were analysed, with 36% dated within 7 days of the data capture. The hiring outlook is Favourable, featuring top advertisers such as Eurofins GSC IT DC, BlackRock, Euromonitor, HyrHub, and JPMorganChase. Disclosed pay shows a median of ₹12.8 lakh a year, with the middle half ranging from ₹11.0 lakh to ₹15.6 lakh.
 
 ## Hiring outlook: Favourable (High confidence)
 
-Favourable: score 1 of 5, where more points mean harder hiring. 65 postings match the main title (0 pt), 36% were posted in the last 7 days (0 pt), the top 5 employers hold 17% (1 pt), too few titles state a level to score seniority (0 pt).
+Score 1 of 5 (higher = harder to hire): 65 postings in 30 days (+0), 36% posted in the last 7 days (+0), top 5 employers hold 17% (+1), seniority not scored (too few titles state a level).
 
 ## Recommendations
 
@@ -24,7 +24,7 @@ Evidence: [5969568911](https://www.adzuna.in/details/5969568911), [5983734064](h
 
 ### Pay
 
-Disclosed pay within 30 km of Bangalore: median ₹12.8 lakh a year, middle half ₹11.0 lakh to ₹15.6 lakh, from 6 of 64 postings. Levels among them: 4 senior, 2 unstated.
+Disclosed pay within 30 km of Bangalore: median ₹12.8 lakh a year, middle half ₹11.0 lakh to ₹15.6 lakh, from 6 of 64 postings. Levels among them: 3 senior, 3 unstated.
 
 *Low confidence · 6 postings · within 30 km of Bangalore*
 
@@ -34,9 +34,9 @@ Evidence: [5987233012](https://www.adzuna.in/details/5987233012), [5964494066](h
 
 Skills named most within 30 km of Bangalore: SQL (named in at least 6 of 64), Python (named in at least 3 of 64), Planview (named in at least 2 of 64), Power BI (named in at least 2 of 64), Spark (named in at least 2 of 64). Adzuna cuts descriptions short, so real shares are likely higher.
 
-*Low confidence · 14 postings · within 30 km of Bangalore*
+*Low confidence · 13 postings · within 30 km of Bangalore*
 
-Evidence: [5983734064](https://www.adzuna.in/details/5983734064), [5996767200](https://www.adzuna.in/details/5996767200), [5964774530](https://www.adzuna.in/details/5964774530), [5972408749](https://www.adzuna.in/details/5972408749), [6000805227](https://www.adzuna.in/details/6000805227), and 9 more in brief.json
+Evidence: [5983734064](https://www.adzuna.in/details/5983734064), [5996767200](https://www.adzuna.in/details/5996767200), [5964774530](https://www.adzuna.in/details/5964774530), [5972408749](https://www.adzuna.in/details/5972408749), [6000805227](https://www.adzuna.in/details/6000805227), and 8 more in brief.json
 
 ### Employers
 
@@ -62,7 +62,7 @@ Evidence: [5969568911](https://www.adzuna.in/details/5969568911), [5983734064](h
 - Excluded by the title rule: 0
 - Fetch rounds: 1
 - Pay rules used: band: annual × 6; unreadable: 0; outliers removed: 0
-- Postings naming a skill: 14; claimed skills rejected: 0
+- Postings naming a skill: 13; claimed skills rejected: 0
 - Pay is thin: only 6 posting(s) disclose a usable salary.
 - Total for 'Data Analyst' within 30 km of Bangalore, 30 days: 65
 - Search: title_only='Data Analyst', where='Bangalore', distance=30, country='in', page=1, max_days_old=30

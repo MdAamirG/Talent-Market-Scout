@@ -1,5 +1,5 @@
 {
-  "summary": "This talent market brief analyses 233 relevant Software Engineer postings within 30 km of Austin. Disclosed salaries have a median of $162,350 a year, with Oracle, Elastic, and Coinbase leading as top advertisers. Linux, C++, and TypeScript are the most frequently named skills in this market.",
+  "summary": "For Software Engineer roles within 30 km of Austin, this brief analysed a sample of 233 relevant postings. Disclosed annual pay features a median of $162,350, with the middle half ranging from $129,938 to $195,962 across 54 postings. The hiring outlook is competitive, featuring Oracle as the largest advertiser with 17 postings.",
   "insights": [
     {
       "dimension": "demand",
@@ -245,7 +245,7 @@
     },
     {
       "dimension": "pay",
-      "text": "Disclosed pay within 30 km of Austin: median $162,350 a year, middle half $129,938 to $195,962, from 54 of 233 postings. Levels among them: 5 junior, 1 mid, 37 senior, 11 unstated.",
+      "text": "Disclosed pay within 30 km of Austin: median $162,350 a year, middle half $129,938 to $195,962, from 54 of 233 postings. Levels among them: 4 junior, 35 senior, 15 unstated.",
       "area": "within 30 km of Austin",
       "confidence": "High",
       "n_postings": 54,
@@ -308,10 +308,10 @@
     },
     {
       "dimension": "skills",
-      "text": "Skills named most within 30 km of Austin: Linux (named in at least 11 of 233), C++ (named in at least 10 of 233), TypeScript (named in at least 7 of 233), C (named in at least 6 of 233), Python (named in at least 6 of 233). Adzuna cuts descriptions short, so real shares are likely higher.",
+      "text": "Skills named most within 30 km of Austin: Linux (named in at least 11 of 233), TypeScript (named in at least 7 of 233), Java (named in at least 6 of 233), Python (named in at least 6 of 233), C++ (named in at least 5 of 233). Adzuna cuts descriptions short, so real shares are likely higher.",
       "area": "within 30 km of Austin",
       "confidence": "Medium",
-      "n_postings": 59,
+      "n_postings": 57,
       "evidence_ids": [
         "5975947797",
         "5996233668",
@@ -350,15 +350,13 @@
         "5974341702",
         "5981466620",
         "5966768209",
-        "5979973245",
         "5986473462",
+        "5975247517",
         "5979796664",
         "5974925192",
         "6000554937",
-        "5971705855",
         "5997591290",
         "5994795620",
-        "5999277402",
         "5991332062",
         "5967007078",
         "5962834279",
@@ -869,15 +867,15 @@
     },
     "top_skills": [
       "Linux",
-      "C++",
       "TypeScript",
-      "C",
-      "Python"
+      "Java",
+      "Python",
+      "C++"
     ]
   },
   "hiring_outlook": {
     "label": "Competitive",
-    "reason": "Competitive: score 3 of 5, where higher points mean it is harder to hire. The 459 matching postings add (1 pt), the 41% posted in the last 7 days add (1 pt), the top 5 employers holding 23% add (1 pt), and too few titles stating a level give (0 pt).",
+    "reason": "Score 3 of 5 (higher = harder to hire): 459 postings in 30 days (+1), 41% posted in the last 7 days (+1), top 5 employers hold 23% (+1), seniority not scored (too few titles state a level).",
     "confidence": "High"
   },
   "run_notes": {
@@ -922,8 +920,8 @@
     "pay_unreadable": 0,
     "outliers_removed": 1,
     "pay_note": "",
-    "postings_naming_skill": 59,
-    "skills_rejected": 3,
+    "postings_naming_skill": 57,
+    "skills_rejected": 2,
     "keyword_fallback_postings": 0,
     "postings_without_extraction": 0,
     "searches": [
@@ -985,10 +983,6 @@
       },
       {
         "node": "analyse_batch",
-        "model": "gemini-3.5-flash-lite"
-      },
-      {
-        "node": "write_brief",
         "model": "gemini-3.5-flash-lite"
       },
       {
