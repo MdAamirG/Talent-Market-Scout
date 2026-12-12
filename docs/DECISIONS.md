@@ -281,3 +281,20 @@
 - **Options:** a billing key; a scripted model and a cache.
 - **Chosen:** tests use a scripted model, manual reruns use `SCOUT_CACHE=1`, recordings use `SCOUT_CACHE=0`. No billing key.
 - **Trade-off:** if every quota runs out, a run falls back to the Python templates until the quotas reset.
+
+## The pure rules live in two modules
+- **Context:** which postings count is a different question from what the numbers are.
+- **Options:** everything in `metrics.py`; a module per topic; two modules.
+- **Chosen:** `relevance.py` (duplicates, title rule, location) and `metrics.py` (pay, skills, employers, recency, confidence, outlook). Neither calls a model or the network.
+- **Trade-off:** `metrics.py` is long.
+
+## Choices made while writing the rules
+- **Context:** the spec left these open.
+- **Chosen:**
+  - Recency counts calendar days from the capture date, not 24-hour periods.
+  - Senior share is measured among the postings that state a level.
+  - With a pay cue, a figure still under ₹1,000 is unusable.
+  - `Limited` and `Pvt` are stripped from employer names, like `Ltd`.
+  - A short skill name joined to another single capital ("Q & R") is rejected.
+  - A fixed list drops soft skills the model returns.
+- **Trade-off:** two single capitals joined by "&" are always rejected, even where one of them is R the language.

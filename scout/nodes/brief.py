@@ -1,30 +1,15 @@
 """Clean the postings and write the brief. Analysis and insights arrive in Phase 2."""
 
+from scout import relevance
 from scout.nodes.trace import logged
 from scout.schemas import MarketBrief, RunNotes
 from scout.state import ScoutState
 
 
-def _norm(text: str | None) -> str:
-    return " ".join((text or "").lower().split())
-
-
 @logged
 def dedupe_filter(state: ScoutState) -> dict:
     """The same advert turns up across searches and reposts, which would inflate every count."""
-    seen_ids: set[tuple] = set()
-    seen_adverts: set[tuple] = set()
-    unique = []
-    for posting in state.get("raw_postings", []):
-        by_id = (posting["source"], posting["id"])
-        city = posting["area"][-1] if posting["area"] else posting["location"]
-        advert = (_norm(posting["title"]), _norm(posting["company"]), _norm(city))
-        if by_id in seen_ids or advert in seen_adverts:
-            continue
-        seen_ids.add(by_id)
-        seen_adverts.add(advert)
-        unique.append(posting)
-    return {"postings": unique}
+    return {"postings": relevance.dedupe(state.get("raw_postings", []))}
 
 
 @logged

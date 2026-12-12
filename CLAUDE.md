@@ -39,6 +39,7 @@ scout/
   llm.py          # model factory: rate limiter + fallback chain
   tools.py        # @tool search_jobs (Adzuna) with retry/backoff, fixture replay, normaliser to Posting
   nodes/          # one file per node or grouped logically
+  relevance.py    # pure functions: dedupe, the title rule, location class
   metrics.py      # pure functions: salary normalisation, skill canonicalisation, stats, confidence, outlook
   skills_aliases.py
   graph.py        # build_graph(checkpointer) -> compiled graph
