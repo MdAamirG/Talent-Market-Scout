@@ -12,6 +12,7 @@ from html import escape
 
 from scout import metrics
 from scout.insights import money
+from scout.render import plan_lines
 
 REPO = "https://github.com/MdAamirG/Talent-Market-Scout"
 NOT_ENOUGH = "Not enough data"
@@ -149,6 +150,34 @@ def pause_heading(request: str) -> str:
     )
 
 
+def plan_heading() -> str:
+    return (
+        '<div class="tms" style="display:flex;gap:14px;align-items:flex-start">'
+        '<div style="flex:none;width:40px;height:40px;border-radius:10px;background:#EEF3FF;'
+        'display:flex;align-items:center;justify-content:center">'
+        f"{_icon('M9 5v14M15 5v14', '#2E5BFF', 20, 2.2)}</div><div>"
+        '<h1 class="tms-pause-title">Check the search plan</h1>'
+        '<p style="margin-top:6px;font-size:15px;line-height:1.55;color:#445063">'
+        "Nothing has been searched yet. Your approval resumes the same run from its "
+        "checkpoint.</p></div></div>"
+    )
+
+
+def plan_facts(plan: dict) -> str:
+    """Where and how far back the search looks. These two are shown, not edited."""
+    rows = {
+        "Area": plan["area"],
+        "Radius": f"{plan['radius_km']} km" if plan["radius_km"] else "none, the whole area",
+        "Date window": f"last {plan['max_days_old']} days",
+    }
+    cells = "".join(
+        f'<div><p class="tms-lbl">{name}</p>'
+        f'<p style="margin-top:4px;font-size:15px;font-weight:600">{esc(value)}</p></div>'
+        for name, value in rows.items()
+    )
+    return f'<div class="tms" style="display:flex;gap:32px;flex-wrap:wrap">{cells}</div>'
+
+
 def small_print(text: str) -> str:
     return f'<div class="tms tms-muted" style="font-size:13px">{esc(text)}</div>'
 
@@ -157,7 +186,7 @@ def pause_note() -> str:
     return small_print("A vague answer gets one more round, then the agent records an assumption.")
 
 
-def steps_so_far(done: list[str], questions: int) -> str:
+def steps_so_far(done: list[str], questions: int = 0) -> str:
     """The nodes that have run, the pause, and what is still to come."""
     step = '<div class="tms-step">{icon}<span>{text}</span></div>'
     lines = []
@@ -167,11 +196,13 @@ def steps_so_far(done: list[str], questions: int) -> str:
             plural = "" if questions == 1 else "s"
             text += f' <span class="tms-muted">· unclear, {questions} question{plural}</span>'
         lines.append(step.format(icon=_icon(TICK, "#15803D"), text=text))
-    paused = '<span style="font-weight:600;color:#1D3FC4">ask_user · paused</span>'
+    # No questions means this is the plan pause.
+    node, later = ("ask_user", "plan_search, ") if questions else ("review_plan", "apply_plan, ")
+    paused = f'<span style="font-weight:600;color:#1D3FC4">{node} · paused</span>'
     lines.append(step.format(icon=_icon(PAUSE, "#2E5BFF"), text=paused))
     lines.append(
         f'<div class="tms-step" style="color:#636D7C">{CIRCLE}'
-        "<span>plan_search, fetch, analyse, brief</span></div>"
+        f"<span>{later}fetch, analyse, brief</span></div>"
     )
     body = '<h2 style="font-size:16px">Steps so far</h2>'
     body += f'<div class="tms-col" style="gap:12px;font-size:14px">{"".join(lines)}</div>'
@@ -481,10 +512,13 @@ def run_notes(notes: dict) -> str:
     models = dict.fromkeys(call["model"] for call in notes["model_used"])
     lines.append(f"Model: {', '.join(models) or 'none called'}")
     searches = "".join(f"<div>{esc(line)}</div>" for line in lines)
+    review = notes.get("plan_review")
+    plan = "".join(f"<div>{esc(line)}</div>" for line in plan_lines(review)) if review else ""
     head = '<div><p class="tms-lbl" style="margin-bottom:8px">{}</p>{}</div>'
     return (
         '<div class="tms tms-notes">'
         + head.format("Questions asked", asked or "<div>None</div>")
+        + (head.format("Search plan", plan) if plan else "")
         + head.format("Searches", searches)
         + "</div>"
     )

@@ -140,6 +140,7 @@ header[data-testid="stHeader"], #MainMenu, footer { display: none; }
 .st-key-pause-card.st-key-pause-card [data-testid="stWidgetLabel"] p { font-size: 15px; }
 .st-key-pause-card.st-key-pause-card .st-key-pause-actions.st-key-pause-actions { gap: 12px; align-items: center; flex-direction: row; }
 .st-key-pause-actions.st-key-pause-actions [data-testid^="stBaseButton-"] { min-width: 160px; }
+.st-key-pause-card.st-key-pause-card .st-key-plan-titles.st-key-plan-titles { gap: 8px; }
 .tms h1.tms-pause-title { font: 700 24px/1.2 "Space Grotesk", sans-serif; }
 .tms-step { display: flex; gap: 10px; align-items: center; }
 .tms-step svg { flex: none; }

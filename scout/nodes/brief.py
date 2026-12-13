@@ -107,6 +107,7 @@ def write_brief(state: ScoutState) -> dict:
             questions_asked=[qa["question"] for qa in state["clarification_qa"]],
             answers_given=[qa["answer"] for qa in state["clarification_qa"]],
             assumptions=state["assumptions"],
+            plan_review=state.get("plan_review"),
             postings_analysed=len(state["postings"]),
             target_n=state["target_n"],
             headline_count=state.get("headline_count"),
@@ -127,4 +128,7 @@ def write_brief(state: ScoutState) -> dict:
             **computed["notes"],
         ),
     )
-    return {"brief": brief.model_dump(), "models_used": calls, "fallbacks": notes[added:]}
+    dumped = brief.model_dump()
+    if dumped["run_notes"]["plan_review"] is None:
+        del dumped["run_notes"]["plan_review"]  # a run that did not ask has nothing to record
+    return {"brief": dumped, "models_used": calls, "fallbacks": notes[added:]}

@@ -65,7 +65,7 @@ def search_cap(target: int, lowered_to: int | None = None) -> int:
     return min(cap, lowered_to or cap)
 
 
-def _titles(titles: list[str]) -> list[str]:
+def bare_titles(titles: list[str]) -> list[str]:
     """The titles without level words, each once, in the order given."""
     unique = {}
     for title in titles:
@@ -103,7 +103,7 @@ def plan_search(state: ScoutState) -> dict:
     except Exception as error:
         plan = fallbacks.template_plan(state["hiring_request"])
         notes.append(fallbacks.note("Planning", error, "the role and place as asked were searched"))
-    plan.title_variants = _titles(plan.title_variants or [state["hiring_request"]["role"]])
+    plan.title_variants = bare_titles(plan.title_variants or [state["hiring_request"]["role"]])
     plan.target_n = state["target_n"]  # a run setting, not the model's choice
     plan.max_days_old, plan.state = 30, ""  # both are changed only by broadening
     plan.country = plan.country.lower()  # the model sometimes answers "IN"
@@ -111,7 +111,34 @@ def plan_search(state: ScoutState) -> dict:
     city = plan.where and plan.where_is_city
     plan.radius_km = relevance.CITY_RADIUS_KM if city else 0  # kept when broadening
     logger.info("   plan=%s", plan.model_dump())
-    return {"search_plan": plan.model_dump(), "models_used": calls, "fallbacks": notes}
+    update = {"search_plan": plan.model_dump(), "models_used": calls, "fallbacks": notes}
+    if state.get("approve_plan"):
+        role = state["hiring_request"]["role"]
+        update["pending_plan"] = for_review(update["search_plan"], role)
+    return update
+
+
+def for_review(plan: dict, role: str, problem: str = "") -> dict:
+    """The plan as the recruiter is shown it. `problem` says why the last edits were refused."""
+    return {
+        "role": role,
+        "titles": plan["title_variants"],
+        "area": _area(_place_args(plan)),
+        "radius_km": plan["radius_km"] if plan["where"] else 0,
+        "max_days_old": plan["max_days_old"],
+        "target_n": plan["target_n"],
+        "problem": problem,
+    }
+
+
+def route_after_plan(state: ScoutState) -> str:
+    """The approve-or-search conditional edge."""
+    return "approve first" if state.get("approve_plan") else "no approval"
+
+
+def _removed(state: ScoutState) -> set[str]:
+    """Titles the recruiter took out of the plan: nothing may bring them back."""
+    return {_name(t) for t in (state.get("plan_review") or {}).get("titles_removed", [])}
 
 
 def _name(title: str) -> str:
@@ -164,6 +191,8 @@ def _opening(state: ScoutState) -> list:
         human += f"\nThis is a retry: its first search is for '{_retry_titles(state)[0]}'."
         if dead := _found_nothing(state):
             human += f"\nThese titles found nothing, do not search them: {', '.join(sorted(dead))}."
+    if removed := _removed(state):
+        human += f"\nThe recruiter removed these titles, do not search them: {sorted(removed)}."
     tried = state.get("searches", []) + state.get("replay_misses", [])
     if tried:
         human += "\nAlready searched, do not repeat:\n" + "\n".join(f"- {line}" for line in tried)
@@ -295,6 +324,7 @@ def tools(state: ScoutState) -> dict:
     retrying = state["fetch_attempts"] > 1
     choices = _retry_titles(state) if retrying else []
     dead = _found_nothing(state) if retrying else set()
+    removed = _removed(state)
 
     for call in state["messages"][-1].tool_calls:
         down = failures >= MAX_FAILED_SEARCHES
@@ -319,6 +349,10 @@ def tools(state: ScoutState) -> dict:
                 set_title = f" The program set the title to '{choices[0]}': a retry starts with it."
             args = {k: v for k, v in args.items() if k not in FILTERS}
             args |= {"title": choices[0], "page": 1}
+        elif _name(args.get("title", "")) in removed:
+            skipped = f"Skipped: the recruiter removed '{args['title']}' from the plan."
+            replies.append(ToolMessage(skipped, tool_call_id=call["id"]))
+            continue
         elif _name(args.get("title", "")) in dead:
             skipped = f"Skipped: '{args['title']}' found nothing in an earlier round."
             replies.append(ToolMessage(skipped, tool_call_id=call["id"]))
@@ -435,10 +469,12 @@ def route_after_filter(state: ScoutState) -> str | list[Send]:
     return [Send("analyse_batch", {"batch": batch}) for batch in batches(postings)]
 
 
-def widen(plan: dict, retry: int, suggestion: Broadening) -> tuple[dict, str]:
+def widen(
+    plan: dict, retry: int, suggestion: Broadening, removed: set[str] | None = None
+) -> tuple[dict, str]:
     """Apply the fixed lever for this retry and say what changed, for the run notes."""
-    known = {_name(title) for title in plan["title_variants"]}
-    extra = [t for t in _titles(suggestion.extra_titles) if _name(t) not in known][:3]
+    known = {_name(title) for title in plan["title_variants"]} | (removed or set())
+    extra = [t for t in bare_titles(suggestion.extra_titles) if _name(t) not in known][:3]
     plan = plan | {"title_variants": plan["title_variants"] + extra}
     titles = f"added titles {', '.join(extra)}" if extra else "no new titles"
     if retry == 1:
@@ -473,7 +509,7 @@ def broaden_plan(state: ScoutState) -> dict:
         state_name = fallbacks.parent_area(state["postings"], plan["where"]) if retry == 2 else ""
         suggestion = Broadening(extra_titles=[], containing_state=state_name)
         notes.append(fallbacks.note("Naming wider searches", error, "no titles were added"))
-    plan, change = widen(plan, retry, suggestion)
+    plan, change = widen(plan, retry, suggestion, _removed(state))
     logger.info("   retry %d: %s", retry, change)
     return {
         "search_plan": plan,

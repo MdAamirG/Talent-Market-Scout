@@ -36,6 +36,22 @@ def _models(calls: list[dict]) -> list[str]:
     ]
 
 
+def plan_lines(review: dict) -> list[str]:
+    """What the recruiter approved and changed, for the run notes."""
+    changes = [f"added {title}" for title in review["titles_added"]]
+    changes += [f"removed {title}" for title in review["titles_removed"]]
+    if review["target_n"] != review["target_planned"]:
+        changes.append(f"target {review['target_planned']} -> {review['target_n']}")
+    edits = "; ".join(changes) or "none"
+    if review["edits_rejected"]:
+        edits = "refused twice, so the original plan was searched"
+    return [
+        f"Approved plan: {'; '.join(review['titles'])}. {review['area']}, last "
+        f"{review['max_days_old']} days, target {review['target_n']}",
+        f"Plan edits: {edits}",
+    ]
+
+
 def _run_notes(notes: dict) -> list[str]:
     asked = [
         f"Asked: {question} Answered: {answer}"
@@ -66,6 +82,8 @@ def _run_notes(notes: dict) -> list[str]:
         f"{', filtered' if c['filtered'] else ''}: {c['count']:,}"
         for c in notes["total_counts"]
     ]
+    if review := notes.get("plan_review"):
+        lines += plan_lines(review)
     lines += asked + notes["assumptions"] + notes["widenings"]
     lines += [f"Search: {line}" for line in notes["searches"]]
     lines += [f"No saved response: {line}" for line in notes["replay_misses"]]

@@ -472,3 +472,9 @@
 - **Options considered:** restyle `st.markdown` of `brief.md`; a custom front end; static parts as escaped HTML with `st.html`, widgets kept for anything a user clicks. For the figures: add them to `MarketBrief`; recompute them in the page; keep them beside the other metrics in the graph's state.
 - **Chosen:** HTML cards (`scout/web_view.py`) and one stylesheet (`scout/web_style.css`). `insights.display_figures` computes the card figures with the same functions and area choice as the insights, into `metrics` only, so `brief.json` and `brief.md` are unchanged.
 - **Trade-off:** the stylesheet leans on Streamlit's internal `data-testid` names, so a Streamlit upgrade can shift the layout; the version is pinned.
+
+## Optional plan approval, as a second interrupt
+- **Context:** this replaces "Scope: no plan approval or Store" for the plan pause; the Store stays cut. The model picks the title variants and every match counts as the role, so a drifted title widens every figure.
+- **Options:** tighten the planner prompt again; always pause after planning; pause only when asked.
+- **Chosen:** pause only when asked (`--approve-plan`, or a checkbox), so existing runs, samples and `brief.json` are unchanged. `review_plan` holds only the `interrupt()` and the state update, and `apply_plan` checks the edits in Python: level words stripped, at least one title, target at least 30, one more try, then the original plan with an assumption. A removed title is refused if the model searches it and is not re-added by broadening. The resume raises the step limit when the target is raised.
+- **Trade-off:** off by default, so drift is only caught by someone who asks. The role asked for still counts if it is removed from the plan. Area, radius and date window cannot be edited, and an added title has no results in replay unless its search was recorded.

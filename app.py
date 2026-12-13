@@ -17,7 +17,7 @@ from streamlit.delta_generator import DeltaGenerator
 
 from cli import setup_logging
 from scout import llm, recorder, render, web_view
-from scout.graph import build_graph, recursion_limit
+from scout.graph import build_graph, limit_for_reply, recursion_limit
 
 ROOT = Path(__file__).parent
 # With SCOUT_LIVE=1 one run may send this many requests, so a click cannot use up the budget.
@@ -38,6 +38,8 @@ STEPS = {
     "assess_clarity": "Checked whether the request is clear",
     "ask_user": "Recorded your answers",
     "plan_search": "Planned the search",
+    "review_plan": "Received your answer on the plan",
+    "apply_plan": "Checked your plan",
     "fetch_agent": "The model decided the next search",
     "tools": "Searched for postings",
     "dedupe_filter": "Removed duplicates and other job titles",
@@ -75,8 +77,10 @@ def advance(step: dict | Command, progress: DeltaGenerator) -> None:
     except Exception as error:  # only the type: a message could carry a URL with a key in it
         progress.error(f"The run failed ({type(error).__name__}). Please try again.")
         return
-    if snapshot.interrupts:  # ask_user called interrupt(): show its questions
-        st.session_state.questions = snapshot.interrupts[0].value["questions"]
+    if snapshot.interrupts:  # a node called interrupt(): show its questions or its plan
+        paused = snapshot.interrupts[0].value
+        st.session_state.questions = paused.get("questions", [])
+        st.session_state.plan = paused.get("plan")
         st.session_state.pause += 1
         st.session_state.phase = "paused"
     else:
@@ -85,7 +89,7 @@ def advance(step: dict | Command, progress: DeltaGenerator) -> None:
     st.rerun()  # draw the page for the new phase
 
 
-def start(request: str, target: int, progress: DeltaGenerator) -> None:
+def start(request: str, target: int, approve: bool, progress: DeltaGenerator) -> None:
     """A new thread_id for each request, so one run never sees another's state."""
     max_searches = EXAMPLES.get(request, {}).get("max_searches")
     recorder.cap_this_run(LIVE_CALLS_PER_RUN)
@@ -97,7 +101,9 @@ def start(request: str, target: int, progress: DeltaGenerator) -> None:
     st.session_state.steps = []
     # The form is not drawn during a pause, so Streamlit forgets its values: keep them here.
     st.session_state.asked, st.session_state.asked_target = request, target
-    advance({"request": request, "target_n": target, "max_searches": max_searches}, progress)
+    st.session_state.asked_approve = approve
+    step = {"request": request, "target_n": target, "max_searches": max_searches}
+    advance(step | {"approve_plan": approve}, progress)
 
 
 def use_example(name: str) -> None:
@@ -124,6 +130,7 @@ def request_card(progress: DeltaGenerator) -> None:
             )
             target = narrow.number_input("Postings to aim for", min_value=30, key="target")
             submitted = button.form_submit_button("Run agent", type="primary", width="stretch")
+            approve = st.checkbox("Approve the search plan first", key="approve")
         with st.container(key="chips", horizontal=True, vertical_alignment="center"):
             st.html(
                 '<span class="tms tms-muted" style="font-size:13px">Recorded requests:</span>',
@@ -139,38 +146,81 @@ def request_card(progress: DeltaGenerator) -> None:
                 )
     if submitted:
         if request.strip():
-            start(request.strip(), int(target), progress)
+            start(request.strip(), int(target), approve, progress)
         else:
             st.error("Type a job role and a place first.")
 
 
+def question_form(run: str) -> list[str] | None:
+    """One box for each question ask_user paused on. None until the answers are sent."""
+    state = st.session_state
+    st.html(web_view.pause_heading(state.asked))
+    # Keys name the run and the pause, so a later question never shows an earlier answer.
+    with st.form(f"answers-{run}-{state.pause}", border=False):
+        answers = [
+            st.text_input(
+                shown(question),
+                key=f"answer-{run}-{state.pause}-{number}",
+                placeholder="Type your answer",
+            )
+            for number, question in enumerate(state.questions)
+        ]
+        with st.container(key="pause-actions", horizontal=True, vertical_alignment="center"):
+            submitted = st.form_submit_button("Continue", type="primary")
+            st.html(web_view.pause_note(), width="content")
+        if state.asked == "Engineer, Texas":
+            st.html(web_view.small_print(TEXAS_HINT))
+    return answers if submitted else None
+
+
+def plan_form(run: str) -> dict | None:
+    """The plan review_plan paused on, with its titles and target open to editing."""
+    state = st.session_state
+    plan, key = state.plan, f"{run}-{state.pause}"
+    st.html(web_view.plan_heading())
+    if plan["problem"]:
+        st.error(f"Those edits could not be used: {shown(plan['problem'])}. One more try.")
+    st.html(web_view.plan_facts(plan))
+    with st.form(f"plan-{key}", border=False):
+        with st.container(key="plan-titles"):
+            st.markdown("**Job titles to search**")
+            kept = [
+                title
+                for number, title in enumerate(plan["titles"])
+                if st.checkbox(shown(title), value=True, key=f"title-{key}-{number}")
+            ]
+        added = st.text_area("Add titles, one per line", key=f"added-{key}")
+        # No minimum on the box: the rule lives in apply_plan, which asks again.
+        target = st.number_input(
+            "Postings to aim for", value=plan["target_n"], step=1, key=f"target-{key}"
+        )
+        with st.container(key="pause-actions", horizontal=True, vertical_alignment="center"):
+            submitted = st.form_submit_button("Approve and search", type="primary")
+        note = f"'{plan['role']}' always counts, even if you untick it. Level words are removed."
+        st.html(web_view.small_print(note))
+    if not submitted:
+        return None
+    lines = [line.strip() for line in added.splitlines() if line.strip()]
+    return {"titles": kept + lines, "target_n": target}
+
+
 def show_pause(progress: DeltaGenerator) -> None:
-    """The questions that ask_user paused on, one box each, and the nodes run so far."""
+    """The questions or the plan the graph paused on, and the nodes run so far."""
     state = st.session_state
     st.html(web_view.waiting_request(state.asked))
     run = state.config["configurable"]["thread_id"]
     with st.container(key="pause-row"):
         main_column, side_column = st.columns(2)  # the stylesheet sets their widths
     with main_column, st.container(key="pause-card"):
-        st.html(web_view.pause_heading(state.asked))
-        # Keys name the run and the pause, so a later question never shows an earlier answer.
-        with st.form(f"answers-{run}-{state.pause}", border=False):
-            answers = [
-                st.text_input(
-                    shown(question),
-                    key=f"answer-{run}-{state.pause}-{number}",
-                    placeholder="Type your answer",
-                )
-                for number, question in enumerate(state.questions)
-            ]
-            with st.container(key="pause-actions", horizontal=True, vertical_alignment="center"):
-                submitted = st.form_submit_button("Continue", type="primary")
-                st.html(web_view.pause_note(), width="content")
-            if state.asked == "Engineer, Texas":
-                st.html(web_view.small_print(TEXAS_HINT))
+        reply = plan_form(run) if state.plan else question_form(run)
     side_column.html(web_view.steps_so_far(state.steps, len(state.questions)))
-    if submitted:
-        advance(Command(resume=answers), progress)
+    if reply is None:
+        return
+    if state.plan:
+        max_searches = EXAMPLES.get(state.asked, {}).get("max_searches")
+        limit = limit_for_reply(reply, state.asked_target, max_searches)
+        state.config = state.config | {"recursion_limit": limit}
+    advance(Command(resume=reply), progress)
 
 
 def show_brief(result: dict) -> None:
@@ -219,6 +269,7 @@ def main() -> None:
     state.setdefault("phase", "idle")
     state.setdefault("request", state.get("asked", next(iter(EXAMPLES))))
     state.setdefault("target", state.get("asked_target", 100))
+    state.setdefault("approve", state.get("asked_approve", False))
     paused = state.phase == "paused"
     st.html(web_view.header(compact=paused))
     if not os.getenv("GOOGLE_API_KEY"):

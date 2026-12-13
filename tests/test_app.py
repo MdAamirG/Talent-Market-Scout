@@ -90,3 +90,30 @@ def test_a_search_with_no_saved_response_is_explained(monkeypatch):
     use_script(monkeypatch, [assessment(clear=True)], turns)
     app = ask("Data Analyst, Bangalore")
     assert any("no saved response" in warning.value for warning in app.warning)
+
+
+def test_approving_the_plan_is_a_second_pause_with_editable_titles(monkeypatch):
+    turns = [AIMessage(content="", tool_calls=[search_call(1)]), done()]
+    use_script(monkeypatch, [assessment(clear=False), assessment(clear=True)], turns)
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    assert app.checkbox(key="approve").value is False  # off unless asked for
+    app.text_input(key="request").input("Manager, India")
+    app.checkbox(key="approve").check()
+    submit(app, "Run agent")
+
+    next(box for box in app.text_input if box.label == "What kind of manager?").input("Data")
+    submit(app, "Continue")
+    assert [box.label for box in app.checkbox] == ["data analyst"]
+    assert not app.get("download_button")  # still nothing searched
+
+    app.checkbox[0].uncheck()  # no title left: asked once more
+    submit(app, "Approve and search")
+    assert any("at least one job title" in error.value for error in app.error)
+
+    app.checkbox[0].check()  # a new form, so the box starts ticked again
+    app.text_area[0].input("Senior Reporting Analyst")
+    submit(app, "Approve and search")
+    assert app.get("download_button") and not app.error
+    text = "\n".join(block.value for block in app.markdown)
+    assert "Plan edits: added Reporting Analyst" in text
+    assert app.checkbox(key="approve").value is True  # the choice survives the pauses

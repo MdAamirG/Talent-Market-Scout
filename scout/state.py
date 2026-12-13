@@ -24,6 +24,11 @@ class ScoutState(TypedDict, total=False):
     target_n: int  # relevant postings to aim for, at least 30
     max_searches: int | None  # lowers the searches allowed per round
     search_plan: dict  # SearchPlan
+    approve_plan: bool  # input: pause after planning so the recruiter can edit the plan
+    pending_plan: dict  # what review_plan shows; empty once the plan is settled
+    plan_reply: dict  # the recruiter's answer to that pause: {titles, target_n}
+    plan_rounds: int  # plan pauses so far, at most 2
+    plan_review: dict | None  # PlanReview: the approved plan and edits; None if not asked
     fetch_attempts: int  # fetch rounds started
     messages: Annotated[list[AnyMessage], add_messages]  # the fetch agent's tool conversation
     raw_postings: Annotated[list[dict], operator.add]  # every Posting returned, with duplicates

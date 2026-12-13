@@ -150,12 +150,27 @@ class ModelCall(BaseModel):
     model: str
 
 
+class PlanReview(BaseModel):
+    """The search plan the recruiter approved, and how it differs from the model's."""
+
+    titles: list[str]
+    area: str
+    radius_km: int
+    max_days_old: int
+    target_n: int
+    target_planned: int
+    titles_added: list[str]
+    titles_removed: list[str]
+    edits_rejected: bool  # both replies were unusable, so the original plan was searched
+
+
 class RunNotes(BaseModel):
     """How the brief was produced, so a reader can judge how far to trust it."""
 
     questions_asked: list[str]
     answers_given: list[str]
     assumptions: list[str]
+    plan_review: PlanReview | None = None  # only in a run that asked for approval
     hiring_request: HiringRequest  # how the request was understood
     search_area: str  # what the first search covered, e.g. "within 30 km of Bangalore"
     postings_analysed: int

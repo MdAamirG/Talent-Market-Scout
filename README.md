@@ -22,7 +22,7 @@ them (25 in total, counted in `tests/fixtures/call_ledger.json`).
 
 The brief is saved as `brief.json`, `brief.md` and `questions.md` under `out/<request>/`. Options:
 `--target` (relevant postings to aim for, default 100), `--max-searches` (per round), `--max-calls`
-(live Adzuna requests in this run), `--out` and `--answers-from <brief.json>` (reuse the questions and
+(live Adzuna requests in this run), `--approve-plan`, `--out` and `--answers-from <brief.json>` (reuse the questions and
 answers of an earlier run instead of asking again, when regenerating its brief from saved responses).
 
 The example replays the two searches recorded for
@@ -34,6 +34,25 @@ The web interface pauses for the same questions, shown as a form:
 ```bash
 streamlit run app.py
 ```
+
+### Approving the search plan
+Off by default. With `--approve-plan`, or the "Approve the search plan first" checkbox in the web
+app, the run pauses a second time after planning, before anything is searched:
+
+```bash
+python cli.py "Engineer, Texas" --max-searches 2 --approve-plan
+```
+
+It shows the title variants, area, radius, date window and target. You can approve them as they are,
+remove or add titles, or change the target; area, radius and date window are shown only.
+
+- Python checks the edits: level words such as "Senior" are stripped, at least one title must remain
+  and the target must be at least 30. Unusable edits are asked about once more; after that the
+  original plan is searched and the brief records an assumption.
+- A removed title is not searched again, even when the agent broadens. The role asked for always
+  counts, so removing it does not exclude its postings.
+- The approved plan and the edits are written to the run notes.
+- Saved data only answers recorded searches, so in replay mode an added title may have no results.
 
 Tests use a scripted model and saved job responses, so they need no keys: `pytest`.
 
@@ -61,6 +80,8 @@ graph TD;
 	assess_clarity(assess_clarity)
 	ask_user(ask_user)
 	plan_search(plan_search)
+	review_plan(review_plan)
+	apply_plan(apply_plan)
 	fetch_agent(fetch_agent)
 	tools(tools)
 	dedupe_filter(dedupe_filter)
@@ -71,6 +92,8 @@ graph TD;
 	__end__([<p>__end__</p>])
 	__start__ --> intake;
 	analyse_batch --> compute_metrics;
+	apply_plan -. &nbsp;plan settled&nbsp; .-> fetch_agent;
+	apply_plan -. &nbsp;edits invalid&nbsp; .-> review_plan;
 	ask_user --> assess_clarity;
 	assess_clarity -. &nbsp;no role&nbsp; .-> __end__;
 	assess_clarity -. &nbsp;unclear&nbsp; .-> ask_user;
@@ -83,7 +106,9 @@ graph TD;
 	fetch_agent -.-> dedupe_filter;
 	fetch_agent -.-> tools;
 	intake --> assess_clarity;
-	plan_search --> fetch_agent;
+	plan_search -. &nbsp;no approval&nbsp; .-> fetch_agent;
+	plan_search -. &nbsp;approve first&nbsp; .-> review_plan;
+	review_plan --> apply_plan;
 	tools -.-> dedupe_filter;
 	tools -.-> fetch_agent;
 	write_brief --> __end__;
@@ -99,15 +124,20 @@ others are overwritten. "Input" means the CLI or web app sets it when the run st
 |---|---|---|---|
 | `request` | input | overwrite | The hiring request as typed |
 | `recorded_clarification` | input (`--answers-from`) | overwrite | An earlier run's questions and answers, so a regenerated brief does not ask again |
-| `target_n` | input, `intake` | overwrite | Relevant postings to aim for, at least 30 |
+| `target_n` | input, `intake`, `apply_plan` | overwrite | Relevant postings to aim for, at least 30 |
 | `max_searches` | input | overwrite | Lowers the searches allowed per round |
+| `approve_plan` | input | overwrite | Turns on the plan pause |
 | `hiring_request` | `assess_clarity` | overwrite | Role, place, country and level as understood |
 | `pending_questions` | `assess_clarity` | overwrite | What `ask_user` will show; empty once clear |
 | `clarification_qa` | `intake`, `ask_user`, `assess_clarity`* | overwrite | Questions and answers from all rounds |
 | `clarify_rounds` | `intake`, `ask_user`, `assess_clarity`* | overwrite | Enforces the limit of 2 pauses |
-| `assumptions` | `intake`, `assess_clarity` | overwrite | What was filled in without being told |
+| `assumptions` | `intake`, `assess_clarity`, `apply_plan` | overwrite | What was filled in without being told |
 | `stop_reason` | `intake`, `assess_clarity` | overwrite | Ends the run when there is no job role |
-| `search_plan` | `plan_search`, `broaden_plan` | overwrite | Titles, place and age window for every search |
+| `search_plan` | `plan_search`, `apply_plan`, `broaden_plan` | overwrite | Titles, place and age window for every search |
+| `pending_plan` | `intake`, `plan_search`, `apply_plan` | overwrite | What `review_plan` will show; empty once settled |
+| `plan_reply` | `review_plan` | overwrite | The titles and target the recruiter sent back |
+| `plan_rounds` | `intake`, `review_plan` | overwrite | Allows one more try after unusable edits |
+| `plan_review` | `intake`, `apply_plan` | overwrite | The approved plan and edits, for the run notes and so removed titles stay out |
 | `fetch_attempts` | `intake`, `fetch_agent` | overwrite | Fetch rounds started; caps the retries at 2 |
 | `messages` | `fetch_agent`, `tools`, `broaden_plan` | `add_messages` | The fetch agent's tool conversation, emptied before a retry |
 | `round_searches` | `intake`, `fetch_agent`, `tools` | overwrite | Searches made this round, for the per-round cap |
@@ -143,7 +173,7 @@ The full log, with the options considered, is in [docs/DECISIONS.md](docs/DECISI
 | The model | Python |
 |---|---|
 | Judges clarity and writes the questions | Enforces the 2-question, 2-round limit |
-| Plans titles and place, chooses each search | Sets place and age window, enforces the search limits |
+| Plans titles and place, chooses each search | Sets place and age window, enforces the search limits, checks plan edits |
 | Reads skills and seniority from each advert | Keeps a skill only if the advert's text says it |
 | Writes the 2–3 sentence summary | Computes every number, writes the insights, recommendations and outlook |
 
@@ -213,12 +243,14 @@ OpenRouter free model (only if `OPENROUTER_API_KEY` is set).
 - Free-tier figures are those seen on this project's key in December 2026.
 - The limiter allows no burst, so calls are about 5 s apart, parallel batches included. The clear
   sample made 6 model calls and the Send demo 13, so expect to wait.
+- The plan pause adds no model calls: resuming does not plan again.
 - A rate-limited model passes the call to the next in the chain.
 - Adzuna 429s, 5xx and timeouts are tried up to 3 times with exponential backoff. After 2 failed
   searches the run stops searching and writes the brief from what it has.
 
 ## Limitations
 - **Title drift.** The model picks the title variants, and every match counts as the role asked for.
+  Approving the plan lets you remove a drifted title first, but it is off by default.
 - **Partial coverage.** Adzuna has only part of the market, especially in India.
 - **Truncated adverts.** Descriptions stop at 500 characters, so skill shares are lower bounds.
 - **Thin pay data.** Only Adzuna's salary fields count, predicted ones excluded, and few adverts

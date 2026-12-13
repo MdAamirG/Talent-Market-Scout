@@ -1,6 +1,7 @@
 """Wire the nodes into the graph.
 
 START -> intake -> assess_clarity -> (ask_user -> assess_clarity)* -> plan_search
+      -> (review_plan -> apply_plan, only if the recruiter asked to approve the plan)
       -> fetch_agent <-> tools -> dedupe_filter -> analyse_batch -> compute_metrics
       -> write_brief -> END
 dedupe_filter -> broaden_plan -> fetch_agent while too few postings are relevant (two retries).
@@ -12,7 +13,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from scout.nodes import analyse, brief, clarify, fetch
+from scout.nodes import analyse, approval, brief, clarify, fetch
 from scout.state import ScoutState
 
 
@@ -25,6 +26,15 @@ def recursion_limit(target: int, max_searches: int | None = None) -> int:
     return 20 + 2 * turns * fetch.MAX_ROUNDS
 
 
+def limit_for_reply(reply: dict, target: int, max_searches: int | None = None) -> int:
+    """The step limit for resuming after the plan pause, where the target may have been raised."""
+    try:
+        target = max(target, int(reply["target_n"]))
+    except (KeyError, TypeError, ValueError):
+        pass  # apply_plan refuses it, and the original target stands
+    return recursion_limit(target, max_searches)
+
+
 def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
     """A checkpointer is required for interrupt(): it is what lets a paused run resume."""
     graph = StateGraph(ScoutState)
@@ -33,6 +43,8 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         clarify.assess_clarity,
         clarify.ask_user,
         fetch.plan_search,
+        approval.review_plan,
+        approval.apply_plan,
         fetch.fetch_agent,
         fetch.tools,
         fetch.dedupe_filter,
@@ -52,7 +64,17 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         {"clear": "plan_search", "unclear": "ask_user", "no role": END},
     )
     graph.add_edge("ask_user", "assess_clarity")
-    graph.add_edge("plan_search", "fetch_agent")
+    graph.add_conditional_edges(
+        "plan_search",
+        fetch.route_after_plan,
+        {"approve first": "review_plan", "no approval": "fetch_agent"},
+    )
+    graph.add_edge("review_plan", "apply_plan")
+    graph.add_conditional_edges(
+        "apply_plan",
+        approval.route_after_apply,
+        {"edits invalid": "review_plan", "plan settled": "fetch_agent"},
+    )
     graph.add_conditional_edges("fetch_agent", fetch.route_after_agent, ["tools", "dedupe_filter"])
     graph.add_conditional_edges("tools", fetch.route_after_tools, ["fetch_agent", "dedupe_filter"])
     graph.add_conditional_edges(

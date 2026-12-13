@@ -24,11 +24,15 @@ There are at most two rounds of up to two questions. After that the agent choose
 also does with an answer such as "idk", and records each assumption in the brief. A request with no
 job role stops with a message instead.
 
+An optional second pause (`--approve-plan`, or a checkbox) lets the recruiter edit the planned job
+titles and target before any search. Python checks the edits.
+
 ## Failure modes
 - **Title drift.** The model chooses the title variants, and every posting with one of them is counted
   as the role asked for. For a broad title it can add neighbouring jobs ("General Manager" picked up
   "Branch Manager"), which widens the figures. The prompt forbids this but does not prevent it; the
-  searches in the run notes show which titles were used. Not fixed.
+  searches in the run notes show which titles were used. Plan approval mitigates this: the
+  recruiter can remove such a title first. It is off by default.
 - **Partial coverage.** Adzuna covers only part of the Indian job market, so absolute counts (e.g. 65
   Data Analyst postings in Bangalore) understate real demand, and the outlook's count thresholds are
   relative to Adzuna's coverage, not the whole market.
@@ -47,4 +51,3 @@ job role stops with a message instead.
   disclosed pay.
 - Add JSearch as a second source, to improve coverage and cover an Adzuna outage.
 - Use a database checkpointer, so a paused run survives a restart.
-- Add a plan-approval pause (cut for time), so a recruiter can fix title variants before searching.

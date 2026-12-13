@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from langgraph.types import Command
 
 from scout import llm, recorder, render
-from scout.graph import build_graph, recursion_limit
+from scout.graph import build_graph, limit_for_reply, recursion_limit
 
 
 def setup_logging() -> None:
@@ -73,6 +73,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--target", type=int, default=100, help="relevant postings (min 30)")
     parser.add_argument("--max-searches", type=int, help="searches per round, to save calls")
     parser.add_argument("--max-calls", type=int, help="live Adzuna requests in this run")
+    parser.add_argument(
+        "--approve-plan",
+        action="store_true",
+        help="pause after planning so you can edit the titles and target before any search",
+    )
     parser.add_argument("--out", type=Path, default=Path("out"), help="folder for the brief files")
     parser.add_argument(
         "--answers-from",
@@ -81,6 +86,28 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="reuse the questions and answers of an earlier run instead of asking",
     )
     return parser.parse_args(argv)
+
+
+def ask_about_plan(plan: dict) -> dict:
+    """Show the plan and collect the edits. Enter at every prompt approves it as it is."""
+    if plan["problem"]:
+        print(f"\nThose edits could not be used: {plan['problem']}. One more try.")
+    print("\nSearch plan (nothing has been searched yet)")
+    for number, title in enumerate(plan["titles"], 1):
+        print(f"  {number}. {title}")
+    radius = f"{plan['radius_km']} km" if plan["radius_km"] else "none"
+    print(f"  Area: {plan['area']} (radius: {radius})")
+    print(f"  Postings from the last {plan['max_days_old']} days, target {plan['target_n']}")
+    print(
+        f"'{plan['role']}' always counts, even if removed. Press Enter to keep things as they are."
+    )
+    removed = {int(n) for n in re.findall(r"\d+", input("Numbers of titles to remove\n> "))}
+    titles = [title for number, title in enumerate(plan["titles"], 1) if number not in removed]
+    # One per line, because a job title may contain a comma.
+    while added := input("Title to add (empty to finish)\n> ").strip():
+        titles.append(added)
+    target = input(f"Target [{plan['target_n']}]\n> ").strip()
+    return {"titles": titles, "target_n": target or plan["target_n"]}
 
 
 def main() -> None:
@@ -102,14 +129,24 @@ def main() -> None:
         "configurable": {"thread_id": str(uuid.uuid4())},
         "recursion_limit": recursion_limit(args.target, args.max_searches),
     }
-    start = {"request": request, "target_n": args.target, "max_searches": args.max_searches}
+    start = {
+        "request": request,
+        "target_n": args.target,
+        "max_searches": args.max_searches,
+        "approve_plan": args.approve_plan,
+    }
     if args.answers_from:
         start["recorded_clarification"] = recorded_clarification(args.answers_from)
     result = graph.invoke(start, config)
     while "__interrupt__" in result:
-        questions = result["__interrupt__"][0].value["questions"]
-        answers = [input(f"\n{question}\n> ") for question in questions]
-        result = graph.invoke(Command(resume=answers), config)
+        paused = result["__interrupt__"][0].value
+        if "plan" in paused:
+            reply = ask_about_plan(paused["plan"])
+            limit = limit_for_reply(reply, args.target, args.max_searches)
+            config = config | {"recursion_limit": limit}
+        else:
+            reply = [input(f"\n{question}\n> ") for question in paused["questions"]]
+        result = graph.invoke(Command(resume=reply), config)
     if result.get("stop_reason"):
         sys.exit(result["stop_reason"])
     folder = save_outputs(result, args.out, typed_command(sys.argv[1:]))

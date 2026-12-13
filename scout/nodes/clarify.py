@@ -36,6 +36,9 @@ def intake(state: ScoutState) -> dict:
     return {
         "clarify_rounds": 0,
         "clarification_qa": [],
+        "pending_plan": {},
+        "plan_rounds": 0,
+        "plan_review": None,
         "assumptions": [],
         "stop_reason": "",
         "search_failures": 0,
