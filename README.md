@@ -6,13 +6,18 @@ evidence-backed talent market brief: demand, pay, top skills and hiring outlook,
 Live demo (replay mode): https://talent-market-scout-build.streamlit.app
 
 ## Setup
-Python 3.12. Gemini key required; Adzuna optional (replays recorded responses).
+Python 3.12 (3.11+ works; use `python3 -m venv .venv` if `python3.12` isn't on your PATH). Gemini key
+required; Adzuna optional (replays recorded responses).
 
 ```bash
+git clone https://github.com/MdAamirG/Talent-Market-Scout.git && cd Talent-Market-Scout
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # add GOOGLE_API_KEY
 ```
+
+## Tests
+Tests use a scripted model and saved job responses, so they need no keys: `pytest`.
 
 ## Run
 ```bash
@@ -70,7 +75,8 @@ The memory is a LangGraph `SqliteStore` in the same file as the saved runs, unde
 `("preferences", user_id)`. `intake` reads and writes it through `runtime.store`.
 
 - Rates are a fixed table in [scout/currency.py](scout/currency.py): European Central Bank reference
-  rates of 11 December 2026. The brief says so where it shows a converted figure.
+  rates of 11 December 2026. A note with their date appears beside converted figures in the cards and
+  recommendations; the summary paragraph may show converted pay without it.
 - The summary, `brief.md` and the web cards use your currency. In `brief.json` the insights and
   recommendations keep the advertised figures, and `pay_conversion` holds the converted ones.
 - Run notes say whether the currency came from the request or from memory.
@@ -93,8 +99,6 @@ command, so give them again. A finished run is only written out again.
 
 The web app keeps the run's id in the browser session, so a restarted server or a reloaded page
 cannot reopen a paused run there. The saved file still holds it, but the page does not show the id.
-
-Tests use a scripted model and saved job responses, so they need no keys: `pytest`.
 
 ## Deploy
 Live demo (replay mode): https://talent-market-scout-build.streamlit.app

@@ -16,17 +16,17 @@ Job responses are replayed from recordings, because Adzuna was capped at 25 live
 down a chain of free models; if all fail, Python rules take over and the run notes say so.
 
 ## Human-in-the-loop
-The agent pauses only when a request is unclear: "Manager, India" gets questions. `ask_user` contains only the `interrupt()` call and the state update, because the
-node runs again from the top on resume. A SQLite checkpointer saves the run, and
-`Command(resume=...)` continues it on the same `thread_id`, from a Streamlit form or, even after a
-restart, from the terminal.
+The clarifying pause happens only when a request is unclear: "Manager, India" gets questions.
+`ask_user` contains only the `interrupt()` call and the state update, because the node runs again
+from the top on resume. A SQLite checkpointer saves the run, and `Command(resume=...)` continues it
+on the same `thread_id`, from a Streamlit form or, even after a restart, from the terminal.
 
 There are at most two rounds of up to two questions. After that the agent chooses for itself, as it
 also does with an answer such as "idk", and records each assumption in the brief. A request with no
 job role stops with a message instead.
 
-An optional second pause (`--approve-plan`, or a checkbox) lets the recruiter edit the planned job
-titles and target before any search. Python checks the edits.
+An optional second pause (`--approve-plan`, or a checkbox) lets the recruiter approve the search plan
+and edit its titles or target. Python checks the edits.
 
 ## Failure modes
 - **Title drift.** The model chooses the title variants, and every posting with one of them is counted
