@@ -139,6 +139,7 @@ def main() -> None:
     llm.enable_dev_cache()
     st.set_page_config(page_title="Talent Market Scout")
     st.title("Talent Market Scout")
+    st.markdown("Turn a hiring request into a talent market brief built from real job postings.")
     if not os.getenv("GOOGLE_API_KEY"):
         st.error("Gemini key required: set GOOGLE_API_KEY in .env or in the app's secrets.")
         st.stop()
@@ -163,7 +164,7 @@ def main() -> None:
             "Hiring request", key="request", placeholder="e.g. Data Analyst, Bangalore"
         )
         target = st.number_input("Relevant postings to aim for", min_value=30, key="target")
-        submitted = st.form_submit_button("Run")
+        submitted = st.form_submit_button("Run", type="primary")
     if submitted:
         if request.strip():
             start(request.strip(), int(target))
