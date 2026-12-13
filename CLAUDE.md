@@ -208,7 +208,7 @@ Good-to-have (aim for the first four):
 - [ ] Web UI that handles the pause (Streamlit)
 - [ ] Parallel batch analysis via Send (must actually trigger on >200 postings — show it in a sample or README)
 - [ ] Retries / fallback model for malformed LLM output
-- [ ] Live deployed app (Streamlit Community Cloud; keys in Streamlit secrets, never in repo)
+- [x] Live deployed app (Streamlit Community Cloud; keys in Streamlit secrets, never in repo)
 - [x] Plan-approval second pause
 - [x] LangGraph Store for currency preference across runs
 Other form fields: write-up = WRITEUP.md in repo (one page: Architecture, Human-in-the-loop, Failure modes,
