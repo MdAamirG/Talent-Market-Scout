@@ -3,6 +3,8 @@
 A human-in-the-loop LangGraph agent that turns a hiring request (e.g. "Data Analyst, Bangalore") into an
 evidence-backed talent market brief: demand, pay, top skills and hiring outlook, built from real job postings.
 
+Live demo (replay mode): https://talent-market-scout-build.streamlit.app
+
 ## Setup
 Python 3.12. Gemini key required; Adzuna optional (replays recorded responses).
 
@@ -95,6 +97,8 @@ cannot reopen a paused run there. The saved file still holds it, but the page do
 Tests use a scripted model and saved job responses, so they need no keys: `pytest`.
 
 ## Deploy
+Live demo (replay mode): https://talent-market-scout-build.streamlit.app
+
 The deployed app runs in replay mode: only the Gemini key is set in Streamlit secrets, no Adzuna keys.
 It needs no database setting: it writes `.scout/checkpoints.db` in the app's folder, or a temporary
 folder if that cannot be written. Streamlit Cloud erases the file when the app restarts or redeploys.
