@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from scout import insights, llm, web_view
+from scout.nodes import brief as brief_node
 from scout.nodes.brief import write_brief
 from tests.test_brief import Writer, posting, state
 
@@ -75,6 +76,29 @@ def test_searches_are_shown_one_line_each_with_their_pages():
         "Data Analyst, 30 km of Austin, pages 1–3",
         "Rust Developer, Kerala, last 90 days, page 1",
     ]
+
+
+@pytest.mark.parametrize(
+    ("typed", "advertised", "shown"),
+    [
+        ("software engineer", "Software Engineer", "Software Engineer"),
+        ("software engineer", "software engineer", "Software Engineer"),
+        ("rust developer", None, "Rust Developer"),  # no postings: only the typed role is left
+        ("head of iOS and SAP", None, "Head of iOS and SAP"),
+    ],
+)
+def test_the_title_and_the_summary_prompt_capitalise_the_role(
+    monkeypatch, typed, advertised, shown
+):
+    postings = [posting(n, title=advertised) for n in range(6)] if advertised else []
+    request = {"role": typed, "location": "Bangalore", "country_code": "in"}
+    result = finished(monkeypatch, postings, hiring_request=request)
+    assert result["brief"]["recommendations"]["job_title"] == shown
+    assert f'<h1 class="tms-title">{shown} ' in web_view.title(result["brief"])
+    facts = brief_node._facts(result, result["metrics"])
+    assert facts.splitlines()[0] == f"Role: {shown}"
+    if not postings:  # the template summary, used when no model is called
+        assert f"retrieved for {shown} " in result["brief"]["summary"]
 
 
 def contrast(first: str, second: str) -> float:

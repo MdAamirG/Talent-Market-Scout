@@ -49,6 +49,9 @@ def test_an_unclear_request_pauses_and_the_answer_resumes_the_same_run(monkeypat
     assert "Asked: What kind of manager? Answered: Data Analyst" in text
     assert not app.error and not app.warning  # the search was saved, so nothing is missing
 
+    assert [e.label for e in app.expander].count("Recorded examples") == 1
+    assert app.expander[-1].label == "Recorded examples"
+
     # A later rerun only redraws: it must not call the graph, and so a model, again.
     monkeypatch.setattr(llm, "structured", lambda schema: pytest.fail("the graph ran again"))
     app.run()

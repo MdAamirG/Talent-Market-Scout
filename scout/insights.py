@@ -12,6 +12,7 @@ from scout.schemas import Insight, Recommendations, SalaryBand
 
 NOT_ENOUGH_PAY = "not enough disclosed pay to recommend a band"
 MAX_ROUNDS = 3
+SMALL_WORDS = {"and", "for", "in", "of", "the"}  # stay lowercase inside a title
 
 
 def money(value: float, country: str) -> str:
@@ -222,6 +223,20 @@ def common_title(postings: list[dict], role: str) -> str:
     return spellings.most_common(1)[0][0]
 
 
+def role_name(title: str) -> str:
+    """The role as a heading names it: "software engineer" becomes "Software Engineer".
+
+    Only all-lowercase words change, so "iOS", "SAP" and "DevOps" keep their spelling.
+    """
+    words = title.split()
+    return " ".join(
+        word[0].upper() + word[1:]
+        if word.islower() and (i == 0 or word not in SMALL_WORDS)
+        else word
+        for i, word in enumerate(words)
+    )
+
+
 def _share(value: float) -> str:
     return f"{round(100 * value)}%"
 
@@ -346,7 +361,7 @@ def build(state: dict) -> dict:
     )
 
     recommendations = Recommendations(
-        job_title=common_title(postings, request["role"]),
+        job_title=role_name(common_title(postings, request["role"])),
         salary_band=band,
         top_skills=top_skills,
     )

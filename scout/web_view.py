@@ -184,7 +184,7 @@ def steps_so_far(done: list[str], questions: int) -> str:
 def title(brief: dict) -> str:
     notes = brief["run_notes"]
     return (
-        f'<div class="tms"><h1 class="tms-title">{esc(notes["hiring_request"]["role"])} '
+        f'<div class="tms"><h1 class="tms-title">{esc(brief["recommendations"]["job_title"])} '
         f'<span class="tms-muted" style="font-weight:600">· {esc(notes["search_area"])}</span>'
         "</h1></div>"
     )

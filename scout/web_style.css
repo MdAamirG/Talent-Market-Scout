@@ -109,6 +109,9 @@ header[data-testid="stHeader"], #MainMenu, footer { display: none; }
   border: 1px solid #2E5BFF; }
 .st-key-chips.st-key-chips [data-testid="stBaseButton-secondary"] { color: #334155; border-color: #E4E7EC; }
 
+/* the fixed regions of app.py space their contents like the page does */
+.st-key-top.st-key-top, .st-key-brief-area.st-key-brief-area { gap: 20px; }
+
 /* brief heading */
 .st-key-brief-head.st-key-brief-head { gap: 14px; padding-top: 12px; }
 .st-key-title-row.st-key-title-row { gap: 16px; align-items: flex-start; }
@@ -118,7 +121,7 @@ header[data-testid="stHeader"], #MainMenu, footer { display: none; }
   max-width: 100%; }
 .st-key-title-row.st-key-title-row [data-testid="stHtml"] { max-width: 100%; }
 .tms h1.tms-title { font: 700 34px/1.15 "Space Grotesk", sans-serif; letter-spacing: -0.01em; }
-.tms p.tms-summary { font-size: 17px; line-height: 1.6; color: #273142; max-width: 820px;
+.tms p.tms-summary { font-size: 17px; line-height: 1.6; color: #273142;
   margin-top: 14px; }
 
 /* clarifying pause */

@@ -13,6 +13,7 @@ from pathlib import Path
 import streamlit as st
 from dotenv import load_dotenv
 from langgraph.types import Command
+from streamlit.delta_generator import DeltaGenerator
 
 from cli import setup_logging
 from scout import llm, recorder, render, web_view
@@ -58,12 +59,12 @@ def shown(markdown: str) -> str:
     return markdown.replace("$", "\\$")
 
 
-def advance(step: dict | Command) -> None:
+def advance(step: dict | Command, progress: DeltaGenerator) -> None:
     """Run the graph until it pauses or ends, showing each node, and note which happened."""
     config = st.session_state.config
     st.session_state.phase = "idle"  # a click during a run stops it: leave no stale question behind
     try:
-        with st.status("Working...", expanded=True) as status:
+        with progress, st.status("Working...", expanded=True) as status:
             for update in graph().stream(step, config, stream_mode="updates"):
                 for node in update:
                     if node in STEPS:
@@ -72,7 +73,7 @@ def advance(step: dict | Command) -> None:
             status.update(label="Done", state="complete")
         snapshot = graph().get_state(config)
     except Exception as error:  # only the type: a message could carry a URL with a key in it
-        st.error(f"The run failed ({type(error).__name__}). Please try again.")
+        progress.error(f"The run failed ({type(error).__name__}). Please try again.")
         return
     if snapshot.interrupts:  # ask_user called interrupt(): show its questions
         st.session_state.questions = snapshot.interrupts[0].value["questions"]
@@ -84,7 +85,7 @@ def advance(step: dict | Command) -> None:
     st.rerun()  # draw the page for the new phase
 
 
-def start(request: str, target: int) -> None:
+def start(request: str, target: int, progress: DeltaGenerator) -> None:
     """A new thread_id for each request, so one run never sees another's state."""
     max_searches = EXAMPLES.get(request, {}).get("max_searches")
     recorder.cap_this_run(LIVE_CALLS_PER_RUN)
@@ -96,7 +97,7 @@ def start(request: str, target: int) -> None:
     st.session_state.steps = []
     # The form is not drawn during a pause, so Streamlit forgets its values: keep them here.
     st.session_state.asked, st.session_state.asked_target = request, target
-    advance({"request": request, "target_n": target, "max_searches": max_searches})
+    advance({"request": request, "target_n": target, "max_searches": max_searches}, progress)
 
 
 def use_example(name: str) -> None:
@@ -113,8 +114,8 @@ def chip_note(name: str) -> str:
     return f"{notes['postings_analysed']} postings"
 
 
-def request_card() -> None:
-    """The request form and the recorded requests. The run starts below the card."""
+def request_card(progress: DeltaGenerator) -> None:
+    """The request form and the recorded requests. A run reports in `progress`."""
     with st.container(key="request-card"):
         with st.form("request_form", border=False):
             wide, narrow, button = st.columns(3)  # the stylesheet sets their widths
@@ -138,12 +139,12 @@ def request_card() -> None:
                 )
     if submitted:
         if request.strip():
-            start(request.strip(), int(target))
+            start(request.strip(), int(target), progress)
         else:
             st.error("Type a job role and a place first.")
 
 
-def show_pause() -> None:
+def show_pause(progress: DeltaGenerator) -> None:
     """The questions that ask_user paused on, one box each, and the nodes run so far."""
     state = st.session_state
     st.html(web_view.waiting_request(state.asked))
@@ -169,7 +170,7 @@ def show_pause() -> None:
                 st.html(web_view.small_print(TEXAS_HINT))
     side_column.html(web_view.steps_so_far(state.steps, len(state.questions)))
     if submitted:
-        advance(Command(resume=answers))
+        advance(Command(resume=answers), progress)
 
 
 def show_brief(result: dict) -> None:
@@ -223,14 +224,23 @@ def main() -> None:
     if not os.getenv("GOOGLE_API_KEY"):
         st.error("Gemini key required: set GOOGLE_API_KEY in .env or in the app's secrets.")
         st.stop()
+    # Each part keeps its own place in every phase. Streamlit reuses whatever is at a position, so
+    # a part that moved could leave a copy of itself on screen while the next run works.
+    top, progress, brief_area, samples = (
+        st.container(key=name) for name in ("top", "progress", "brief-area", "samples")
+    )
     if paused:
-        show_pause()
+        with top:
+            show_pause(progress)
         return
-    st.html(web_view.banner(recorder.live_mode(), recorder.calls_used(), recorder.CALL_BUDGET))
-    request_card()
+    with top:
+        st.html(web_view.banner(recorder.live_mode(), recorder.calls_used(), recorder.CALL_BUDGET))
+        request_card(progress)
     if state.phase == "done":
-        show_brief(state.result)
-    show_samples()
+        with brief_area:
+            show_brief(state.result)
+    with samples:
+        show_samples()
 
 
 main()
