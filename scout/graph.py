@@ -36,7 +36,10 @@ def limit_for_reply(reply: dict, target: int, max_searches: int | None = None) -
 
 
 def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
-    """A checkpointer is required for interrupt(): it is what lets a paused run resume."""
+    """A checkpointer is required for interrupt(): it is what lets a paused run resume.
+
+    The CLI and the web app pass a SQLite one (scout/checkpoints.py); tests use memory.
+    """
     graph = StateGraph(ScoutState)
     for node in (
         clarify.intake,

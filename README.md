@@ -54,10 +54,27 @@ remove or add titles, or change the target; area, radius and date window are sho
 - The approved plan and the edits are written to the run notes.
 - Saved data only answers recorded searches, so in replay mode an added title may have no results.
 
+### Resuming a run
+Runs are saved by a LangGraph SQLite checkpointer in `.scout/checkpoints.db` (set `SCOUT_DB` to use
+another file). The terminal prints a run's id when it starts and at each pause. If the program is
+closed or killed, a new one carries on from the last checkpoint:
+
+```bash
+python cli.py --resume <thread_id>
+```
+
+The request, answers and settings come from the saved run; `--out` and `--max-calls` apply to the new
+command, so give them again. A finished run is only written out again.
+
+The web app keeps the run's id in the browser session, so a restarted server or a reloaded page
+cannot reopen a paused run there. The saved file still holds it, but the page does not show the id.
+
 Tests use a scripted model and saved job responses, so they need no keys: `pytest`.
 
 ## Deploy
 The deployed app runs in replay mode: only the Gemini key is set in Streamlit secrets, no Adzuna keys.
+It needs no database setting: it writes `.scout/checkpoints.db` in the app's folder, or a temporary
+folder if that cannot be written. Streamlit Cloud erases the file when the app restarts or redeploys.
 
 ## Samples
 Each folder holds `brief.json`, `brief.md` and `questions.md` (the questions asked and the answers).
@@ -258,4 +275,6 @@ OpenRouter free model (only if `OPENROUTER_API_KEY` is set).
 - **All levels mixed.** Asking for senior roles does not filter the pay band.
 - **Replay is narrow.** The model is not replayed, so it can ask for a search that was never saved.
 - **Statewide search untested.** It has never returned a posting from the live API.
-- **Paused runs are in memory** and are lost when the process or server restarts.
+- **Only the terminal can reopen a run** after a restart; the web app forgets the run's id.
+- **The checkpoint file only grows.** The 233-posting run added about 9 MB. It holds the requests,
+  answers and adverts; delete `.scout/` to clear it.

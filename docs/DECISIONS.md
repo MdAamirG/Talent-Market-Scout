@@ -478,3 +478,10 @@
 - **Options:** tighten the planner prompt again; always pause after planning; pause only when asked.
 - **Chosen:** pause only when asked (`--approve-plan`, or a checkbox), so existing runs, samples and `brief.json` are unchanged. `review_plan` holds only the `interrupt()` and the state update, and `apply_plan` checks the edits in Python: level words stripped, at least one title, target at least 30, one more try, then the original plan with an assumption. A removed title is refused if the model searches it and is not re-added by broadening. The resume raises the step limit when the target is raised.
 - **Trade-off:** off by default, so drift is only caught by someone who asks. The role asked for still counts if it is removed from the plan. Area, radius and date window cannot be edited, and an added title has no results in replay unless its search was recorded.
+
+## Runs are saved in SQLite
+- **Context:** `MemorySaver` lost a paused run when the program stopped. This replaces `MemorySaver` in "The web app keeps only the run's thread_id between reruns" and the earlier Streamlit entry.
+- **Options:** stay in memory; `SqliteSaver`; a database server.
+- **Chosen:** `SqliteSaver` in the file named by `SCOUT_DB` (default `.scout/checkpoints.db`), with `python cli.py --resume <thread_id>`. Tests of the graph keep the in-memory default. A run is finished if it has a brief or a stop reason: LangGraph writes checkpoints in the background, so after a killed process `snapshot.next` can be empty with work still to do.
+- **Version:** `langgraph-checkpoint-sqlite` is pinned to 3.1.3, not the newest 3.2.0. 3.2.0 adds a new dependency, `meteorjson`, first published the day before that release. It is listed in LangGraph's own repository, but a library that new is not worth taking on before a deadline.
+- **Trade-off:** the file is never pruned (about 9 MB for the 233-posting run). The web app keeps the `thread_id` only in the browser session, so only the terminal can resume after a restart, and Streamlit Cloud's disk is erased when the app restarts.

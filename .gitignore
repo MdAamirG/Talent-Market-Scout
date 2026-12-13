@@ -16,6 +16,9 @@ venv/
 .pytest_cache/
 .ruff_cache/
 
+# saved runs (SCOUT_DB)
+.scout/
+
 # dev caches
 .cache.db
 .cache/

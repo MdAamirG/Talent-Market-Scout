@@ -17,8 +17,9 @@ down a chain of free models; if all fail, Python rules take over and the run not
 ## Human-in-the-loop
 The agent pauses only when a request is unclear: "Manager, India" gets questions, "Data Analyst,
 Bangalore" does not. `ask_user` contains only the `interrupt()` call and the state update, because the
-node runs again from the top on resume. The `MemorySaver` checkpointer holds the paused run, and
-`Command(resume=...)` continues it on the same `thread_id`, from the terminal or a Streamlit form.
+node runs again from the top on resume. A SQLite checkpointer saves the run, and
+`Command(resume=...)` continues it on the same `thread_id`, from a Streamlit form or the terminal. The
+terminal can also resume it after a restart.
 
 There are at most two rounds of up to two questions. After that the agent chooses for itself, as it
 also does with an answer such as "idk", and records each assumption in the brief. A request with no
@@ -50,4 +51,3 @@ titles and target before any search. Python checks the edits.
 - Extract salaries stated only in the description snippet. Today only Adzuna's salary fields count as
   disclosed pay.
 - Add JSearch as a second source, to improve coverage and cover an Adzuna outage.
-- Use a database checkpointer, so a paused run survives a restart.

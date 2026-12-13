@@ -15,12 +15,13 @@ APP = str(Path(__file__).parents[1] / "app.py")
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch):
+def offline(monkeypatch, tmp_path):
     """Replay, without reading the developer's .env, and a graph and call cap of its own."""
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setattr(recorder, "_run_ceiling", recorder.CALL_BUDGET)  # restored afterwards
     for name, value in (("SCOUT_LIVE", "0"), ("SCOUT_CACHE", "0"), ("GOOGLE_API_KEY", "test")):
         monkeypatch.setenv(name, value)
+    monkeypatch.setenv("SCOUT_DB", str(tmp_path / "checkpoints.db"))  # not the project's
     streamlit.cache_resource.clear()
 
 

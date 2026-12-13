@@ -16,7 +16,7 @@ from langgraph.types import Command
 from streamlit.delta_generator import DeltaGenerator
 
 from cli import setup_logging
-from scout import llm, recorder, render, web_view
+from scout import checkpoints, llm, recorder, render, web_view
 from scout.graph import build_graph, limit_for_reply, recursion_limit
 
 ROOT = Path(__file__).parent
@@ -52,8 +52,9 @@ STEPS = {
 
 @st.cache_resource
 def graph():
-    """One compiled graph and checkpointer for the server, so a paused run survives reruns."""
-    return build_graph()
+    """One compiled graph for the server. Its checkpoints are on disk, but the thread_id lives
+    in the browser session, so after a server restart a paused run is resumed with the CLI."""
+    return build_graph(checkpoints.sqlite_checkpointer())
 
 
 def shown(markdown: str) -> str:

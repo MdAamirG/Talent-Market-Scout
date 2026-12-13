@@ -13,7 +13,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langgraph.types import Command
 
-from scout import llm, recorder, render
+from scout import checkpoints, llm, recorder, render
 from scout.graph import build_graph, limit_for_reply, recursion_limit
 
 
@@ -70,6 +70,11 @@ def typed_command(argv: list[str]) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Talent market brief for a hiring request.")
     parser.add_argument("request", nargs="*", help='e.g. "Data Analyst, Bangalore"')
+    parser.add_argument(
+        "--resume",
+        metavar="THREAD_ID",
+        help="continue a saved run; its request and settings come from the saved state",
+    )
     parser.add_argument("--target", type=int, default=100, help="relevant postings (min 30)")
     parser.add_argument("--max-searches", type=int, help="searches per round, to save calls")
     parser.add_argument("--max-calls", type=int, help="live Adzuna requests in this run")
@@ -85,7 +90,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="BRIEF_JSON",
         help="reuse the questions and answers of an earlier run instead of asking",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.resume and args.request:
+        parser.error("--resume continues a saved run, so it takes no request")
+    return args
 
 
 def ask_about_plan(plan: dict) -> dict:
@@ -110,6 +118,45 @@ def ask_about_plan(plan: dict) -> dict:
     return {"titles": titles, "target_n": target or plan["target_n"]}
 
 
+def resume_command(thread_id: str) -> str:
+    return f"python cli.py --resume {thread_id}"
+
+
+def saved_run(graph, config: dict) -> dict:
+    """Where an earlier process left this run: at a pause, part way through, or finished."""
+    snapshot = graph.get_state(config)
+    values = snapshot.values
+    if snapshot.created_at is None:  # no checkpoint under this id
+        thread_id = config["configurable"]["thread_id"]
+        sys.exit(f"No saved run '{thread_id}' in {checkpoints.db_path()}.")
+    target, searches = values.get("target_n", 100), values.get("max_searches")
+    config["recursion_limit"] = recursion_limit(target, searches)
+    if snapshot.interrupts:
+        return values | {"__interrupt__": snapshot.interrupts}
+    if "brief" in values or values.get("stop_reason"):
+        return values
+    # Stopped part way: None means carry on from the last checkpoint. `snapshot.next` cannot
+    # tell us this: it is empty if the process died after a step's results were saved but
+    # before the next checkpoint was written.
+    return graph.invoke(None, config)
+
+
+def answer_pauses(graph, config: dict, result: dict) -> dict:
+    """Ask whatever the graph paused on and resume it, until it ends."""
+    while "__interrupt__" in result:
+        thread_id = config["configurable"]["thread_id"]
+        print(f"\nPaused and saved. To continue later: {resume_command(thread_id)}")
+        paused = result["__interrupt__"][0].value
+        if "plan" in paused:
+            reply = ask_about_plan(paused["plan"])
+            limit = limit_for_reply(reply, result["target_n"], result.get("max_searches"))
+            config = config | {"recursion_limit": limit}
+        else:
+            reply = [input(f"\n{question}\n> ") for question in paused["questions"]]
+        result = graph.invoke(Command(resume=reply), config)
+    return result
+
+
 def main() -> None:
     args = parse_args()
     load_dotenv(Path(__file__).parent / ".env")
@@ -122,31 +169,30 @@ def main() -> None:
     used = f"{recorder.calls_used()}/{recorder.CALL_BUDGET}"
     print(f"Jobs data: {mode}. Live Adzuna calls used: {used}.")
 
-    request = " ".join(args.request).strip() or input("Hiring request: ").strip()
-    graph = build_graph()
+    graph = build_graph(checkpoints.sqlite_checkpointer())
     # The thread_id is how the checkpointer finds the paused run again.
+    thread_id = args.resume or str(uuid.uuid4())
     config = {
-        "configurable": {"thread_id": str(uuid.uuid4())},
+        "configurable": {"thread_id": thread_id},
         "recursion_limit": recursion_limit(args.target, args.max_searches),
     }
-    start = {
-        "request": request,
-        "target_n": args.target,
-        "max_searches": args.max_searches,
-        "approve_plan": args.approve_plan,
-    }
-    if args.answers_from:
-        start["recorded_clarification"] = recorded_clarification(args.answers_from)
-    result = graph.invoke(start, config)
-    while "__interrupt__" in result:
-        paused = result["__interrupt__"][0].value
-        if "plan" in paused:
-            reply = ask_about_plan(paused["plan"])
-            limit = limit_for_reply(reply, args.target, args.max_searches)
-            config = config | {"recursion_limit": limit}
-        else:
-            reply = [input(f"\n{question}\n> ") for question in paused["questions"]]
-        result = graph.invoke(Command(resume=reply), config)
+    start = None
+    if not args.resume:
+        request = " ".join(args.request).strip() or input("Hiring request: ").strip()
+        start = {
+            "request": request,
+            "target_n": args.target,
+            "max_searches": args.max_searches,
+            "approve_plan": args.approve_plan,
+        }
+        if args.answers_from:
+            start["recorded_clarification"] = recorded_clarification(args.answers_from)
+        print(f"Run {thread_id}")
+    try:
+        result = graph.invoke(start, config) if start else saved_run(graph, config)
+        result = answer_pauses(graph, config, result)
+    except (KeyboardInterrupt, EOFError):
+        sys.exit(f"\nStopped. The run is saved; continue with: {resume_command(thread_id)}")
     if result.get("stop_reason"):
         sys.exit(result["stop_reason"])
     folder = save_outputs(result, args.out, typed_command(sys.argv[1:]))
