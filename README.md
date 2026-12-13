@@ -21,7 +21,7 @@ can be answered; anything else is reported as a miss. `SCOUT_LIVE=1` makes real 
 them (25 in total, counted in `tests/fixtures/call_ledger.json`).
 
 The brief is saved as `brief.json`, `brief.md` and `questions.md` under `out/<request>/`. Options:
-`--target` (relevant postings to aim for, default 100), `--max-searches` (per round), `--max-calls`
+`--target` (relevant postings to aim for, default 100), `--currency` and `--user` (see below), `--max-searches` (per round), `--max-calls`
 (live Adzuna requests in this run), `--approve-plan`, `--out` and `--answers-from <brief.json>` (reuse the questions and
 answers of an earlier run instead of asking again, when regenerating its brief from saved responses).
 
@@ -53,6 +53,29 @@ remove or add titles, or change the target; area, radius and date window are sho
   counts, so removing it does not exclude its postings.
 - The approved plan and the edits are written to the run notes.
 - Saved data only answers recorded searches, so in replay mode an added title may have no results.
+
+### Preferred currency
+`--currency` (INR, USD, GBP or EUR) shows pay in that currency and remembers the choice for `--user`
+(default `local`). A later run without it uses the saved one. The web app has the same choice as a
+select, where "Saved preference" is the default.
+
+```bash
+python cli.py "Data Analyst, Bangalore" --max-searches 2 --currency USD --user ana
+python cli.py "Data Analyst, Bangalore" --max-searches 2 --user ana
+```
+
+The memory is a LangGraph `SqliteStore` in the same file as the saved runs, under the namespace
+`("preferences", user_id)`. `intake` reads and writes it through `runtime.store`.
+
+- Rates are a fixed table in [scout/currency.py](scout/currency.py): European Central Bank reference
+  rates of 11 December 2026. The brief says so where it shows a converted figure.
+- The summary, `brief.md` and the web cards use your currency. In `brief.json` the insights and
+  recommendations keep the advertised figures, and `pay_conversion` holds the converted ones.
+- Run notes say whether the currency came from the request or from memory.
+- A saved currency applies to every later run for that user, including one that regenerates samples.
+  There is no "as advertised" choice: pick the market's own currency to see its figures.
+- The web app gives each browser session its own id, so visitors do not share a choice. A reload
+  starts a new session, which has nothing saved.
 
 ### Resuming a run
 Runs are saved by a LangGraph SQLite checkpointer in `.scout/checkpoints.db` (set `SCOUT_DB` to use
@@ -144,6 +167,9 @@ others are overwritten. "Input" means the CLI or web app sets it when the run st
 | `target_n` | input, `intake`, `apply_plan` | overwrite | Relevant postings to aim for, at least 30 |
 | `max_searches` | input | overwrite | Lowers the searches allowed per round |
 | `approve_plan` | input | overwrite | Turns on the plan pause |
+| `user_id` | input | overwrite | Whose saved preferences to read and write |
+| `currency` | input, `intake` | overwrite | Currency to show pay in: asked for, or recalled from the Store |
+| `currency_source` | `intake` | overwrite | "request" or "memory", for the run notes |
 | `hiring_request` | `assess_clarity` | overwrite | Role, place, country and level as understood |
 | `pending_questions` | `assess_clarity` | overwrite | What `ask_user` will show; empty once clear |
 | `clarification_qa` | `intake`, `ask_user`, `assess_clarity`* | overwrite | Questions and answers from all rounds |
@@ -273,6 +299,8 @@ OpenRouter free model (only if `OPENROUTER_API_KEY` is set).
 - **Thin pay data.** Only Adzuna's salary fields count, predicted ones excluded, and few adverts
   fill them in.
 - **All levels mixed.** Asking for senior roles does not filter the pay band.
+- **Fixed exchange rates.** Converted pay uses the rates of 11 December 2026 and does not update; it
+  is not adjusted for cost of living. Pay in a currency outside the four is not converted.
 - **Replay is narrow.** The model is not replayed, so it can ask for a search that was never saved.
 - **Statewide search untested.** It has never returned a posting from the live API.
 - **Only the terminal can reopen a run** after a restart; the web app forgets the run's id.

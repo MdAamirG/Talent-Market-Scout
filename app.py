@@ -16,12 +16,14 @@ from langgraph.types import Command
 from streamlit.delta_generator import DeltaGenerator
 
 from cli import setup_logging
-from scout import checkpoints, llm, recorder, render, web_view
+from scout import checkpoints, currency, llm, recorder, render, web_view
 from scout.graph import build_graph, limit_for_reply, recursion_limit
 
 ROOT = Path(__file__).parent
 # With SCOUT_LIVE=1 one run may send this many requests, so a click cannot use up the budget.
 LIVE_CALLS_PER_RUN = 4
+# The select's first choice: pass no currency, so the saved one (if any) is used.
+SAVED = "Saved preference"
 # The sample run behind the Austin chip, so the count on the chip is read, not typed.
 AUSTIN_SAMPLE = ROOT / "samples" / "send_demo_software-engineer_austin" / "brief.json"
 # Requests whose searches are saved, with the settings they were recorded with. A replay only
@@ -54,7 +56,8 @@ STEPS = {
 def graph():
     """One compiled graph for the server. Its checkpoints are on disk, but the thread_id lives
     in the browser session, so after a server restart a paused run is resumed with the CLI."""
-    return build_graph(checkpoints.sqlite_checkpointer())
+    saver = checkpoints.sqlite_checkpointer()
+    return build_graph(saver, checkpoints.sqlite_store(saver))
 
 
 def shown(markdown: str) -> str:
@@ -90,7 +93,7 @@ def advance(step: dict | Command, progress: DeltaGenerator) -> None:
     st.rerun()  # draw the page for the new phase
 
 
-def start(request: str, target: int, approve: bool, progress: DeltaGenerator) -> None:
+def start(request: str, target: int, approve: bool, chosen: str, progress: DeltaGenerator) -> None:
     """A new thread_id for each request, so one run never sees another's state."""
     max_searches = EXAMPLES.get(request, {}).get("max_searches")
     recorder.cap_this_run(LIVE_CALLS_PER_RUN)
@@ -102,9 +105,10 @@ def start(request: str, target: int, approve: bool, progress: DeltaGenerator) ->
     st.session_state.steps = []
     # The form is not drawn during a pause, so Streamlit forgets its values: keep them here.
     st.session_state.asked, st.session_state.asked_target = request, target
-    st.session_state.asked_approve = approve
+    st.session_state.asked_approve, st.session_state.asked_currency = approve, chosen
     step = {"request": request, "target_n": target, "max_searches": max_searches}
-    advance(step | {"approve_plan": approve}, progress)
+    memory = {"user_id": st.session_state.user_id, "currency": None if chosen == SAVED else chosen}
+    advance(step | {"approve_plan": approve} | memory, progress)
 
 
 def use_example(name: str) -> None:
@@ -125,11 +129,12 @@ def request_card(progress: DeltaGenerator) -> None:
     """The request form and the recorded requests. A run reports in `progress`."""
     with st.container(key="request-card"):
         with st.form("request_form", border=False):
-            wide, narrow, button = st.columns(3)  # the stylesheet sets their widths
+            wide, narrow, picker, button = st.columns(4)  # the stylesheet sets their widths
             request = wide.text_input(
                 "Hiring request", key="request", placeholder="e.g. Data Analyst, Bangalore"
             )
             target = narrow.number_input("Postings to aim for", min_value=30, key="target")
+            chosen = picker.selectbox("Currency", [SAVED, *currency.CURRENCIES], key="currency")
             submitted = button.form_submit_button("Run agent", type="primary", width="stretch")
             approve = st.checkbox("Approve the search plan first", key="approve")
         with st.container(key="chips", horizontal=True, vertical_alignment="center"):
@@ -147,7 +152,7 @@ def request_card(progress: DeltaGenerator) -> None:
                 )
     if submitted:
         if request.strip():
-            start(request.strip(), int(target), approve, progress)
+            start(request.strip(), int(target), approve, chosen, progress)
         else:
             st.error("Type a job role and a place first.")
 
@@ -271,6 +276,9 @@ def main() -> None:
     state.setdefault("request", state.get("asked", next(iter(EXAMPLES))))
     state.setdefault("target", state.get("asked_target", 100))
     state.setdefault("approve", state.get("asked_approve", False))
+    state.setdefault("currency", state.get("asked_currency", SAVED))
+    # One id per browser session: visitors of the public demo must not share a preference.
+    state.setdefault("user_id", f"web-{uuid.uuid4().hex[:12]}")
     paused = state.phase == "paused"
     st.html(web_view.header(compact=paused))
     if not os.getenv("GOOGLE_API_KEY"):

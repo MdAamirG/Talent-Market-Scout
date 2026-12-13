@@ -11,8 +11,8 @@ from datetime import datetime
 from html import escape
 
 from scout import metrics
-from scout.insights import money
-from scout.render import plan_lines
+from scout.currency import CURRENCY_OF, SYMBOLS, converted_note, money
+from scout.render import currency_line, plan_lines
 
 REPO = "https://github.com/MdAamirG/Talent-Market-Scout"
 NOT_ENOUGH = "Not enough data"
@@ -241,11 +241,11 @@ def summary(result: dict) -> str:
     )
 
 
-def _short_band(low: float, high: float, country: str) -> str:
+def _short_band(low: float, high: float, code: str) -> str:
     """The band in the space a card has: $126k–$187k, or ₹11.0–15.6L."""
-    if country == "in":
+    if code == "INR":
         return f"₹{low / 100_000:.1f}–{high / 100_000:.1f}L"
-    symbol = {"us": "$", "gb": "£"}.get(country, "")
+    symbol = SYMBOLS.get(code, "")
     return f"{symbol}{low / 1000:.0f}k–{symbol}{high / 1000:.0f}k"
 
 
@@ -257,7 +257,7 @@ def _kpi(label: str, figure: str, under: str) -> str:
     )
 
 
-def _kpis(result: dict, shown: dict | None, country: str) -> str:
+def _kpis(result: dict, shown: dict | None, pay: dict | None, code: str) -> str:
     notes = result["brief"]["run_notes"]
     analysed, total = notes["postings_analysed"], notes["headline_count"]
     figure = f"{analysed:,}"
@@ -266,7 +266,7 @@ def _kpis(result: dict, shown: dict | None, country: str) -> str:
         figure += f' <span class="tms-muted" style="font-size:18px">of {total:,}</span>'
     cards = [_kpi("Postings analysed", figure, "Relevant after the title filter")]
 
-    pay = shown["pay"] if shown else {"median": None, "n": 0}
+    pay = pay or {"median": None, "n": 0}
     if pay["median"] is None:
         few = f"{NOT_ENOUGH}: {pay['n']} disclosed, {metrics.MIN_SAMPLE} needed"
         cards += [_kpi("Median pay", "—", few), _kpi("Pay band", "—", few)]
@@ -274,12 +274,12 @@ def _kpis(result: dict, shown: dict | None, country: str) -> str:
         cards += [
             _kpi(
                 "Median pay",
-                money(pay["median"], country),
+                money(pay["median"], code),
                 f"a year · {pay['n']} disclosed salaries",
             ),
             _kpi(
                 "Pay band",
-                _short_band(pay["p25"], pay["p75"], country),
+                _short_band(pay["p25"], pay["p75"], code),
                 "Middle half of disclosed pay",
             ),
         ]
@@ -333,8 +333,8 @@ def _outlook(brief: dict, computed: dict) -> str:
 
 
 def _recommendations(brief: dict, shown: dict | None) -> str:
-    advice = brief["recommendations"]
-    band = advice["salary_band"]
+    advice, conversion = brief["recommendations"], brief.get("pay_conversion")
+    band = conversion["salary_band"] if conversion else advice["salary_band"]
     head = (
         '<div><p class="tms-lbl">{}</p><div style="font-size:18px;font-weight:600;margin-top:6px">'
     )
@@ -345,6 +345,8 @@ def _recommendations(brief: dict, shown: dict | None) -> str:
     else:
         value = band["text"]
         under = f"Middle half of {shown['pay']['n']} disclosed salaries, {band['area']}"
+    if conversion:
+        under += f", {converted_note(conversion['as_of'])}"
     body += head.format("Salary band") + f"{esc(value)}</div>"
     body += f'<div class="tms-muted" style="font-size:13px;margin-top:2px">{esc(under)}</div></div>'
     chips = "".join(badge(skill, "grey") for skill in advice["top_skills"])
@@ -370,12 +372,26 @@ def _elsewhere(insight: dict | None, search_area: str) -> str:
     return ""
 
 
-def _bar_money(value: float, country: str) -> str:
+def _bar_money(value: float, code: str) -> str:
     """Three labels share one narrow line, so lakh is shortened to L."""
-    return f"₹{value / 100_000:.1f}L" if country == "in" else money(value, country)
+    return f"₹{value / 100_000:.1f}L" if code == "INR" else money(value, code)
 
 
-def _pay(insight: dict | None, pay: dict | None, country: str, search_area: str) -> str:
+def _converted(pay: dict | None, conversion: dict | None) -> dict | None:
+    """The cards' pay figures in the reader's currency."""
+    if not pay or not conversion:
+        return pay
+    keys = ("p25", "median", "p75", "low", "high")
+    return pay | {k: pay[k] * conversion["rate"] for k in keys if pay[k] is not None}
+
+
+def _pay(
+    insight: dict | None,
+    pay: dict | None,
+    code: str,
+    search_area: str,
+    conversion: dict | None = None,
+) -> str:
     body = _heading_for("Pay", insight)
     if not pay or pay["median"] is None:
         count = pay["n"] if pay else 0
@@ -386,7 +402,7 @@ def _pay(insight: dict | None, pay: dict | None, country: str, search_area: str)
     else:
         low, span = pay["low"], (pay["high"] - pay["low"]) or 1
         at = {key: 100 * (pay[key] - low) / span for key in ("p25", "median", "p75")}
-        p25, median, p75 = (_bar_money(pay[key], country) for key in ("p25", "median", "p75"))
+        p25, median, p75 = (_bar_money(pay[key], code) for key in ("p25", "median", "p75"))
         body += (
             '<div class="tms-band" aria-hidden="true">'
             '<div style="left:0;right:0;top:22px;height:6px;border-radius:3px;background:#EEF1F5">'
@@ -407,6 +423,9 @@ def _pay(insight: dict | None, pay: dict | None, country: str, search_area: str)
             f"Levels among them: {esc(mix)}.</div>"
         )
     body += _note("Only Adzuna's salary fields count as disclosed pay.")
+    if conversion:
+        note = converted_note(conversion["as_of"])
+        body += _note(f"From {conversion['from_currency']}, {note}.")
     return _card(body + _elsewhere(insight, search_area), 14)
 
 
@@ -453,15 +472,17 @@ def dashboard(result: dict) -> str:
     country = result["search_plan"]["country"].lower()
     area = brief["run_notes"]["search_area"]
     found = {insight["dimension"]: insight for insight in brief["insights"]}
-    pay = shown["pay"] if shown else None
+    conversion = brief.get("pay_conversion")
+    code = conversion["to_currency"] if conversion else CURRENCY_OF.get(country, "")
+    pay = _converted(shown["pay"] if shown else None, conversion)
     return (
         '<div class="tms tms-col" style="gap:20px">'
-        + _kpis(result, shown, country)
+        + _kpis(result, shown, pay, code)
         + '<div class="tms-pair">'
         + _outlook(brief, computed["outlook"])
         + _recommendations(brief, shown)
         + '</div><div class="tms-trio">'
-        + _pay(found.get("pay"), pay, country, area)
+        + _pay(found.get("pay"), pay, code, area, conversion)
         + _skills(found.get("skills"), shown, area)
         + _employers(found.get("employers"), shown, area)
         + "</div></div>"
@@ -512,12 +533,14 @@ def run_notes(notes: dict) -> str:
     models = dict.fromkeys(call["model"] for call in notes["model_used"])
     lines.append(f"Model: {', '.join(models) or 'none called'}")
     searches = "".join(f"<div>{esc(line)}</div>" for line in lines)
+    chosen = f"<div>{esc(currency_line(notes))}</div>" if notes.get("currency") else ""
     review = notes.get("plan_review")
     plan = "".join(f"<div>{esc(line)}</div>" for line in plan_lines(review)) if review else ""
     head = '<div><p class="tms-lbl" style="margin-bottom:8px">{}</p>{}</div>'
     return (
         '<div class="tms tms-notes">'
         + head.format("Questions asked", asked or "<div>None</div>")
+        + (head.format("Currency", chosen) if chosen else "")
         + (head.format("Search plan", plan) if plan else "")
         + head.format("Searches", searches)
         + "</div>"

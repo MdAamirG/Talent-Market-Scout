@@ -13,7 +13,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langgraph.types import Command
 
-from scout import checkpoints, llm, recorder, render
+from scout import checkpoints, currency, llm, recorder, render
 from scout.graph import build_graph, limit_for_reply, recursion_limit
 
 
@@ -75,6 +75,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="THREAD_ID",
         help="continue a saved run; its request and settings come from the saved state",
     )
+    parser.add_argument(
+        "--user", default="local", help="whose saved preferences to use (default: local)"
+    )
+    parser.add_argument(
+        "--currency",
+        type=str.upper,
+        choices=currency.CURRENCIES,
+        help="show pay in this currency, and remember it for --user",
+    )
     parser.add_argument("--target", type=int, default=100, help="relevant postings (min 30)")
     parser.add_argument("--max-searches", type=int, help="searches per round, to save calls")
     parser.add_argument("--max-calls", type=int, help="live Adzuna requests in this run")
@@ -93,6 +102,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.resume and args.request:
         parser.error("--resume continues a saved run, so it takes no request")
+    if args.resume and args.currency:
+        parser.error("--currency is chosen when a run starts; a resumed run keeps its own")
     return args
 
 
@@ -169,7 +180,8 @@ def main() -> None:
     used = f"{recorder.calls_used()}/{recorder.CALL_BUDGET}"
     print(f"Jobs data: {mode}. Live Adzuna calls used: {used}.")
 
-    graph = build_graph(checkpoints.sqlite_checkpointer())
+    saver = checkpoints.sqlite_checkpointer()
+    graph = build_graph(saver, checkpoints.sqlite_store(saver))
     # The thread_id is how the checkpointer finds the paused run again.
     thread_id = args.resume or str(uuid.uuid4())
     config = {
@@ -184,6 +196,8 @@ def main() -> None:
             "target_n": args.target,
             "max_searches": args.max_searches,
             "approve_plan": args.approve_plan,
+            "user_id": args.user,
+            "currency": args.currency,
         }
         if args.answers_from:
             start["recorded_clarification"] = recorded_clarification(args.answers_from)

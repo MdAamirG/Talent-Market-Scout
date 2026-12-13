@@ -483,5 +483,18 @@
 - **Context:** `MemorySaver` lost a paused run when the program stopped. This replaces `MemorySaver` in "The web app keeps only the run's thread_id between reruns" and the earlier Streamlit entry.
 - **Options:** stay in memory; `SqliteSaver`; a database server.
 - **Chosen:** `SqliteSaver` in the file named by `SCOUT_DB` (default `.scout/checkpoints.db`), with `python cli.py --resume <thread_id>`. Tests of the graph keep the in-memory default. A run is finished if it has a brief or a stop reason: LangGraph writes checkpoints in the background, so after a killed process `snapshot.next` can be empty with work still to do.
-- **Version:** `langgraph-checkpoint-sqlite` is pinned to 3.1.3, not the newest 3.2.0. 3.2.0 adds a new dependency, `meteorjson`, first published the day before that release. It is listed in LangGraph's own repository, but a library that new is not worth taking on before a deadline.
+- **Version (superseded, see "The SQLite package is 3.2.0"):** `langgraph-checkpoint-sqlite` is pinned to 3.1.3, not the newest 3.2.0. 3.2.0 adds a new dependency, `meteorjson`, first published the day before that release. It is listed in LangGraph's own repository, but a library that new is not worth taking on before a deadline.
 - **Trade-off:** the file is never pruned (about 9 MB for the 233-posting run). The web app keeps the `thread_id` only in the browser session, so only the terminal can resume after a restart, and Streamlit Cloud's disk is erased when the app restarts.
+
+## The SQLite package is 3.2.0
+- **Context:** this corrects the version choice in "Runs are saved in SQLite". The `SqliteStore` in 3.1.3 imports `orjson` without declaring it, and `orjson` is not installed here, so the Store could not load. The reason for holding back 3.2.0 was also wrong: `meteorjson` was already installed, because `langsmith` and `langgraph-sdk`, which LangGraph depends on, require it.
+- **Options:** keep 3.1.3 and also pin `orjson`; move to 3.2.0, which imports and declares `meteorjson`.
+- **Chosen:** 3.2.0. It adds no library the project did not already have.
+- **Trade-off:** `meteorjson` is a young library, but the project depends on it either way.
+
+## Preferred currency in a LangGraph Store
+- **Context:** the spec's stretch goal; this replaces "no ... Store" in "Scope: no plan approval or Store". The preference must outlast a run, which a checkpoint does not: it belongs to one thread.
+- **Options:** a settings file; a column of our own in SQLite; a LangGraph `SqliteStore`. For rates: a live exchange-rate API; a fixed table.
+- **Chosen:** `SqliteStore` in the same database, on its own connection, under `("preferences", user_id)`, read and written by `intake` through `runtime.store`. Rates are a fixed, dated table (ECB, 11 December 2026), so a replayed run gives the same figures and needs no network. Conversion happens after the figures are read, so the salary rules still see the advertised amounts. The converted pay sentence is what the summary writer is given; insights, recommendations and `salary_band` in `brief.json` stay as advertised.
+- **Trade-off:** the rates go stale. `brief.json` then mixes a summary in the reader's currency with advertised figures elsewhere. The web app's id lasts one browser session, so its memory does too.
+

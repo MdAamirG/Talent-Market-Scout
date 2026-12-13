@@ -6,21 +6,13 @@ Python writes every sentence here, so each number traces to the posting IDs besi
 from collections import Counter
 from collections.abc import Callable
 
-from scout import metrics, relevance
+from scout import currency, metrics, relevance
 from scout.relevance import in_area
 from scout.schemas import Insight, Recommendations, SalaryBand
 
 NOT_ENOUGH_PAY = "not enough disclosed pay to recommend a band"
 MAX_ROUNDS = 3
 SMALL_WORDS = {"and", "for", "in", "of", "the"}  # stay lowercase inside a title
-
-
-def money(value: float, country: str) -> str:
-    """Indian pay is read in lakhs; elsewhere in whole units."""
-    if country == "in":
-        return f"₹{value / 100_000:.1f} lakh"
-    symbol = {"us": "$", "gb": "£"}.get(country, "")
-    return f"{symbol}{value:,.0f}"
 
 
 def percent(part: int, whole: int) -> int:
@@ -110,7 +102,7 @@ def pay(
     areas: Areas,
     figures: dict[str, float],
     levels: dict[str, str],
-    country: str,
+    code: str,
     drops: int,
     asked_level: str | None = None,
 ) -> tuple[dict, SalaryBand, int]:
@@ -121,19 +113,21 @@ def pay(
     band = SalaryBand(area=area, p25=summary["p25"], p75=summary["p75"], text="")
 
     if summary["median"] is not None:
-        low, mid, high = (money(summary[k], country) for k in ("p25", "median", "p75"))
+        low, mid, high = (currency.money(summary[k], code) for k in ("p25", "median", "p75"))
         text = (
             f"Disclosed pay {in_area(area)}: median {mid} a year, middle half {low} to {high}, "
             f"from {len(ids)} of {len(base)} postings."
         )
         band.text = f"{low} to {high} a year"
     elif ids:
-        amounts = ", ".join(money(value, country) for _, value in summary["figures"])
+        amounts = ", ".join(currency.money(value, code) for _, value in summary["figures"])
         text = (
             f"Only {len(ids)} of {len(base)} postings {in_area(area)} disclose pay ({amounts}), "
             "which is not enough for a band."
         )
-        listed = "; ".join(f"{money(v, country)} (posting {i})" for i, v in summary["figures"])
+        listed = "; ".join(
+            f"{currency.money(v, code)} (posting {i})" for i, v in summary["figures"]
+        )
         band.text = f"{NOT_ENOUGH_PAY}: {listed}"
     else:
         text = f"No posting {in_area(area)} disclosed pay."
@@ -145,7 +139,7 @@ def pay(
         # The level asked for is reported here and nowhere else: it never narrows the search.
         text += f" ({asked_level} was asked for)." if asked_level else "."
     if wider:
-        local = [money(figures[p["id"]], country) for p in areas.inside if p["id"] in figures]
+        local = [currency.money(figures[p["id"]], code) for p in areas.inside if p["id"] in figures]
         place = in_area(areas.searched)
         text += f" {place[0].upper()}{place[1:]}: {', '.join(local) or 'no disclosed pay'}."
     level = metrics.confidence(len(ids), drops + wider)
@@ -318,6 +312,32 @@ def display_figures(
     }
 
 
+def convert_pay(
+    areas: Areas,
+    figures: dict[str, float],
+    levels: dict[str, str],
+    code: str,
+    target: str,
+    drops: int,
+    asked_level: str | None,
+) -> dict:
+    """The pay sentence and band in another currency: the same rules on the converted figures.
+
+    Converting after the figures are read keeps the INR and USD period rules on the originals.
+    """
+    rate = currency.rate(code, target)
+    scaled = {posting_id: value * rate for posting_id, value in figures.items()}
+    insight, band, _ = pay(areas, scaled, levels, target, drops, asked_level)
+    return {
+        "from_currency": code,
+        "to_currency": target,
+        "rate": rate,
+        "as_of": currency.AS_OF,
+        "salary_band": band.model_dump(),
+        "pay_text": insight["text"],
+    }
+
+
 def build(state: dict) -> dict:
     """Everything numeric in the brief: insights, recommendations, outlook and notes."""
     postings, plan = state["postings"], state["search_plan"]
@@ -339,6 +359,8 @@ def build(state: dict) -> dict:
     )
     top_skills: list[str] = []
     recent, top5, outliers = 0.0, None, 0
+    code, wanted = currency.CURRENCY_OF.get(country), state.get("currency")
+    conversion = None
     if postings:
         demand_insight = demand(
             areas,
@@ -347,9 +369,10 @@ def build(state: dict) -> dict:
             plan["title_variants"][0],
             drops,
         )
-        pay_insight, band, outliers = pay(
-            areas, figures, levels, country, drops, request.get("seniority")
-        )
+        asked_level = request.get("seniority")
+        pay_insight, band, outliers = pay(areas, figures, levels, code or "", drops, asked_level)
+        if wanted and code and wanted != code and figures:
+            conversion = convert_pay(areas, figures, levels, code, wanted, drops, asked_level)
         skill_insight, top_skills = skills(areas, named, by_keyword, drops)
         employer_insight, top5 = employers(areas, drops)
         long_window = plan["max_days_old"] > 30
@@ -372,6 +395,7 @@ def build(state: dict) -> dict:
         "recommendations": recommendations.model_dump(),
         "outlook": _outlook(areas, headline, recent, top5, drops),
         "display": shown,
+        "conversion": conversion,
         "notes": {
             "search_area": areas.searched,
             "postings_in_place": len(areas.inside),

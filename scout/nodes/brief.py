@@ -3,7 +3,7 @@
 import logging
 import re
 
-from scout import fallbacks, insights, llm
+from scout import currency, fallbacks, insights, llm
 from scout.nodes.trace import logged
 from scout.relevance import in_area
 from scout.schemas import HiringOutlook, MarketBrief, Prose, RunNotes
@@ -58,12 +58,30 @@ def _write_summary(facts: str, label: str, notes: list[str], calls: list[dict]) 
     return None
 
 
+def _fact(insight: dict, conversion: dict | None) -> str:
+    """The summary quotes pay in the reader's currency, so it is given that sentence."""
+    if conversion and insight["dimension"] == "pay":
+        return conversion["pay_text"]
+    return insight["text"]
+
+
+def _currency_note(state: ScoutState) -> dict | None:
+    if not state.get("currency"):
+        return None
+    country = state["search_plan"]["country"].lower()
+    return {
+        "code": state["currency"],
+        "source": state["currency_source"],
+        "pay_currency": currency.CURRENCY_OF.get(country),
+    }
+
+
 def _facts(state: ScoutState, computed: dict) -> str:
     lines = [
         f"Role: {computed['recommendations']['job_title']}",
         f"Place: {computed['place']}",
         f"Relevant postings analysed: {len(state['postings'])}",
-        *[insight["text"] for insight in computed["insights"]],
+        *[_fact(insight, computed.get("conversion")) for insight in computed["insights"]],
         f"Hiring outlook: {computed['outlook']['label']}",
         computed["outlook"]["reason"],
     ]
@@ -102,7 +120,9 @@ def write_brief(state: ScoutState) -> dict:
             reason=outlook["reason"],
             confidence=outlook["confidence"],
         ),
+        pay_conversion=computed.get("conversion"),
         run_notes=RunNotes(
+            currency=_currency_note(state),
             hiring_request=state["hiring_request"],
             questions_asked=[qa["question"] for qa in state["clarification_qa"]],
             answers_given=[qa["answer"] for qa in state["clarification_qa"]],
@@ -129,6 +149,10 @@ def write_brief(state: ScoutState) -> dict:
         ),
     )
     dumped = brief.model_dump()
-    if dumped["run_notes"]["plan_review"] is None:
-        del dumped["run_notes"]["plan_review"]  # a run that did not ask has nothing to record
+    # A run that used neither approval nor a currency has nothing to record about them.
+    for part, name in ((dumped["run_notes"], "plan_review"), (dumped["run_notes"], "currency")):
+        if part[name] is None:
+            del part[name]
+    if dumped["pay_conversion"] is None:
+        del dumped["pay_conversion"]
     return {"brief": dumped, "models_used": calls, "fallbacks": notes[added:]}

@@ -2,9 +2,11 @@
 
 import logging
 
+from langgraph.runtime import Runtime
+from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 
-from scout import fallbacks, llm, metrics, relevance
+from scout import currency, fallbacks, llm, metrics, relevance
 from scout.nodes.trace import logged
 from scout.schemas import ClarityAssessment
 from scout.state import ScoutState
@@ -30,10 +32,30 @@ You may not ask any more questions. Choose sensible values, set is_clear to true
 every choice in assumptions."""
 
 
+def _preferred_currency(
+    store: BaseStore | None, user_id: str, asked: str | None
+) -> tuple[str | None, str]:
+    """(currency, source). One asked for now is saved; otherwise the saved one is used."""
+    # Long-term memory: kept per user across threads, unlike the checkpoint of one run.
+    namespace = ("preferences", user_id.replace(".", "_"))  # a namespace label cannot hold "."
+    if asked:
+        if store:
+            store.put(namespace, "currency", {"code": asked})
+        return asked, "request"
+    saved = store.get(namespace, "currency") if store else None
+    code = saved.value.get("code") if saved else None
+    return (code, "memory") if code in currency.PER_USD else (None, "")
+
+
 @logged
-def intake(state: ScoutState) -> dict:
+def intake(state: ScoutState, runtime: Runtime) -> dict:
     """Start the counters, so later nodes never have to guess whether a field exists."""
+    code, source = _preferred_currency(
+        runtime.store, state.get("user_id") or "local", state.get("currency")
+    )
     return {
+        "currency": code,
+        "currency_source": source,
         "clarify_rounds": 0,
         "clarification_qa": [],
         "pending_plan": {},

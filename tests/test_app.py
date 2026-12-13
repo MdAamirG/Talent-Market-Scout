@@ -118,3 +118,23 @@ def test_approving_the_plan_is_a_second_pause_with_editable_titles(monkeypatch):
     text = "\n".join(block.value for block in app.markdown)
     assert "Plan edits: added Reporting Analyst" in text
     assert app.checkbox(key="approve").value is True  # the choice survives the pauses
+
+
+def test_a_chosen_currency_is_remembered_within_the_session(monkeypatch):
+    def scripted():
+        turns = [AIMessage(content="", tool_calls=[search_call(1)]), done()]
+        use_script(monkeypatch, [assessment(clear=True)], turns)
+
+    scripted()
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    assert app.selectbox(key="currency").value == "Saved preference"
+    app.selectbox(key="currency").select("USD")
+    submit(app, "Run agent")
+    text = "\n".join(block.value for block in app.markdown)
+    assert "Currency: USD (from the request)" in text
+
+    scripted()
+    app.selectbox(key="currency").select("Saved preference")
+    submit(app, "Run agent")
+    text = "\n".join(block.value for block in app.markdown)
+    assert "Currency: USD (from memory)" in text and not app.error

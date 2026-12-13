@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 
+from scout.currency import converted_note
 from scout.relevance import in_area
 
 LINKS_SHOWN = 5  # the JSON keeps every evidence ID
@@ -52,6 +53,18 @@ def plan_lines(review: dict) -> list[str]:
     ]
 
 
+def currency_line(notes: dict) -> str:
+    """Which currency, where the choice came from, and what was done with it."""
+    choice = notes["currency"]
+    source = "from the request" if choice["source"] == "request" else "from memory"
+    line = f"Currency: {choice['code']} ({source})"
+    if not choice["pay_currency"]:
+        return f"{line}; there is no fixed rate for this country's pay, so it is not converted"
+    if choice["pay_currency"] == choice["code"]:
+        return f"{line}; pay is already in {choice['code']}"
+    return f"{line}; adverts pay in {choice['pay_currency']}"
+
+
 def _run_notes(notes: dict) -> list[str]:
     asked = [
         f"Asked: {question} Answered: {answer}"
@@ -82,6 +95,8 @@ def _run_notes(notes: dict) -> list[str]:
         f"{', filtered' if c['filtered'] else ''}: {c['count']:,}"
         for c in notes["total_counts"]
     ]
+    if notes.get("currency"):
+        lines.append(currency_line(notes))
     if review := notes.get("plan_review"):
         lines += plan_lines(review)
     lines += asked + notes["assumptions"] + notes["widenings"]
@@ -94,9 +109,32 @@ def _run_notes(notes: dict) -> list[str]:
     return _bullets(lines)
 
 
+def _band_line(band: dict, conversion: dict | None) -> str:
+    if not conversion:
+        return band["text"]
+    return (
+        f"{conversion['salary_band']['text']} ({converted_note(conversion['as_of'])}; "
+        f"as advertised: {band['text']})"
+    )
+
+
+def _insight_text(insight: dict, conversion: dict | None) -> list[str]:
+    """A converted pay sentence, with the advertised one under it."""
+    if not conversion or insight["dimension"] != "pay":
+        return [insight["text"], ""]
+    note = converted_note(conversion["as_of"])
+    return [
+        f"{conversion['pay_text']} ({note[0].upper()}{note[1:]}.)",
+        "",
+        f"As advertised: {insight['text']}",
+        "",
+    ]
+
+
 def to_markdown(brief: dict, postings: list[dict], heading: str) -> str:
     urls = {p["id"]: p.get("url") for p in postings}
     outlook, advice = brief["hiring_outlook"], brief["recommendations"]
+    conversion = brief.get("pay_conversion")
     lines = [
         f"# Talent market brief: {heading}",
         "",
@@ -109,7 +147,8 @@ def to_markdown(brief: dict, postings: list[dict], heading: str) -> str:
         "## Recommendations",
         "",
         f"- **Job title:** {advice['job_title']}",
-        f"- **Salary band ({advice['salary_band']['area']}):** {advice['salary_band']['text']}",
+        f"- **Salary band ({advice['salary_band']['area']}):** "
+        f"{_band_line(advice['salary_band'], conversion)}",
         f"- **Top skills:** {', '.join(advice['top_skills']) or 'none named often enough'}",
         "",
         "## Insights",
@@ -119,8 +158,7 @@ def to_markdown(brief: dict, postings: list[dict], heading: str) -> str:
         lines += [
             f"### {insight['dimension'].title()}",
             "",
-            insight["text"],
-            "",
+            *_insight_text(insight, conversion),
             f"*{insight['confidence']} confidence · {insight['n_postings']} postings · "
             f"{insight['area']}*",
             "",

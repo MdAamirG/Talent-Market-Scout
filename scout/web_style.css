@@ -60,6 +60,8 @@ header[data-testid="stHeader"], #MainMenu, footer { display: none; }
 
 /* widgets: inputs and buttons */
 [data-testid="stWidgetLabel"] p { font-size: 14px; font-weight: 600; line-height: normal; }
+[data-testid="stSelectbox"] [role="group"] { height: 44px; background: #fff;
+  border: 1px solid #CBD2DC; border-radius: 10px; }
 [data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] {
   height: 44px; background: #fff; border: 1px solid #CBD2DC; border-radius: 10px; }
 [data-testid="stTextInputRootElement"] div, [data-testid="stNumberInputContainer"] div {
@@ -96,7 +98,8 @@ header[data-testid="stHeader"], #MainMenu, footer { display: none; }
   flex-wrap: wrap; }
 .st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(1) { flex: 999 1 360px; min-width: 0; }
 .st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(2) { flex: 1 1 200px; min-width: 0; }
-.st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(3) { flex: 1 1 140px; min-width: 0; }
+.st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(3) { flex: 1 1 180px; min-width: 0; }
+.st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(4) { flex: 1 1 140px; min-width: 0; }
 .st-key-request-card.st-key-request-card [data-testid="stWidgetLabel"] { margin-bottom: 6px; min-height: 0; }
 
 .st-key-chips.st-key-chips { gap: 8px; align-items: center; }

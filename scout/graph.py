@@ -12,6 +12,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.store.base import BaseStore
 
 from scout.nodes import analyse, approval, brief, clarify, fetch
 from scout.state import ScoutState
@@ -35,10 +36,13 @@ def limit_for_reply(reply: dict, target: int, max_searches: int | None = None) -
     return recursion_limit(target, max_searches)
 
 
-def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+def build_graph(
+    checkpointer: BaseCheckpointSaver | None = None, store: BaseStore | None = None
+) -> CompiledStateGraph:
     """A checkpointer is required for interrupt(): it is what lets a paused run resume.
 
     The CLI and the web app pass a SQLite one (scout/checkpoints.py); tests use memory.
+    The store is the memory kept across runs; without one, nothing is remembered.
     """
     graph = StateGraph(ScoutState)
     for node in (
@@ -93,4 +97,4 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_edge("analyse_batch", "compute_metrics")  # runs once, after every batch is done
     graph.add_edge("compute_metrics", "write_brief")
     graph.add_edge("write_brief", END)
-    return graph.compile(checkpointer=checkpointer or MemorySaver())
+    return graph.compile(checkpointer=checkpointer or MemorySaver(), store=store)

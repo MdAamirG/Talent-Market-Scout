@@ -9,17 +9,17 @@ place. Batches of up to 75 postings are then analysed in parallel with `Send`.
 
 The central rule is that the model extracts and Python computes. The model reads skills and seniority
 and writes a short summary. Python computes every figure, confidence tag and the hiring outlook, and
-each insight lists the postings behind it. The prose is plainer, but the numbers are testable.
+each insight lists the postings behind it. The prose is plainer, but the numbers are testable. A
+LangGraph Store remembers each user's preferred currency; Python converts pay at fixed, dated rates.
 
 Job responses are replayed from recordings, because Adzuna was capped at 25 live calls. Model calls go
 down a chain of free models; if all fail, Python rules take over and the run notes say so.
 
 ## Human-in-the-loop
-The agent pauses only when a request is unclear: "Manager, India" gets questions, "Data Analyst,
-Bangalore" does not. `ask_user` contains only the `interrupt()` call and the state update, because the
+The agent pauses only when a request is unclear: "Manager, India" gets questions. `ask_user` contains only the `interrupt()` call and the state update, because the
 node runs again from the top on resume. A SQLite checkpointer saves the run, and
-`Command(resume=...)` continues it on the same `thread_id`, from a Streamlit form or the terminal. The
-terminal can also resume it after a restart.
+`Command(resume=...)` continues it on the same `thread_id`, from a Streamlit form or, even after a
+restart, from the terminal.
 
 There are at most two rounds of up to two questions. After that the agent chooses for itself, as it
 also does with an answer such as "idk", and records each assumption in the brief. A request with no

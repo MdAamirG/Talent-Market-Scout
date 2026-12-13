@@ -16,6 +16,9 @@ class ScoutState(TypedDict, total=False):
     hiring_request: dict  # HiringRequest: role, location, country_code, seniority
     # A live run's questions, answers and reading of the request, given to a replay of that run.
     recorded_clarification: dict
+    user_id: str  # input: whose saved preferences to read and write
+    currency: str | None  # input if asked for; intake fills it from memory otherwise
+    currency_source: str  # "request", "memory", or "" when there is no preference
     pending_questions: list[str]  # what ask_user will show; empty once the request is clear
     clarification_qa: list[dict]  # [{question, answer}] across all rounds
     clarify_rounds: int  # pauses so far, at most 2

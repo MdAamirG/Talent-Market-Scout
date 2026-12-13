@@ -164,6 +164,25 @@ class PlanReview(BaseModel):
     edits_rejected: bool  # both replies were unusable, so the original plan was searched
 
 
+class CurrencyChoice(BaseModel):
+    """The currency the reader wants pay in, and how the run knew."""
+
+    code: str
+    source: Literal["request", "memory"]
+    pay_currency: str | None  # what the adverts are paid in, if there is a rate for it
+
+
+class PayConversion(BaseModel):
+    """Pay in the reader's currency. The insights and recommendations keep the advertised one."""
+
+    from_currency: str
+    to_currency: str
+    rate: float
+    as_of: str
+    salary_band: SalaryBand
+    pay_text: str
+
+
 class RunNotes(BaseModel):
     """How the brief was produced, so a reader can judge how far to trust it."""
 
@@ -171,6 +190,7 @@ class RunNotes(BaseModel):
     answers_given: list[str]
     assumptions: list[str]
     plan_review: PlanReview | None = None  # only in a run that asked for approval
+    currency: CurrencyChoice | None = None  # only if one was asked for or remembered
     hiring_request: HiringRequest  # how the request was understood
     search_area: str  # what the first search covered, e.g. "within 30 km of Bangalore"
     postings_analysed: int
@@ -207,4 +227,5 @@ class MarketBrief(BaseModel):
     insights: list[Insight]
     recommendations: Recommendations
     hiring_outlook: HiringOutlook
+    pay_conversion: PayConversion | None = None  # only if pay was converted
     run_notes: RunNotes
