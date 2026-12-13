@@ -37,7 +37,7 @@ START → intake → assess_clarity ──clear───────────
 
 plan_search ─(approve_plan)→ review_plan → apply_plan ─(settled)→ fetch_agent
                                   ▲              │
-                                  └─(edits invalid)
+                                  └(edits invalid)┘
 ```
 
 The second line is the plan-approval pause (section 15.2), off by default.
