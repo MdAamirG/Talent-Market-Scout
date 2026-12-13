@@ -196,9 +196,14 @@ def summary(result: dict) -> str:
     captured = result.get("captured_at")
     when = f"Captured {datetime.fromisoformat(captured):%-d %b %Y} · " if captured else ""
     when += f"Adzuna, last {result['search_plan']['max_days_old']} days"
+    # The brief must carry a label even with no postings; on screen that would read as a verdict.
+    if result["metrics"]["outlook"]["points"] is None:
+        verdict = badge("Outlook: not assessed", "grey")
+    else:
+        verdict = badge(f"Outlook: {outlook['label']}", OUTLOOK_COLOUR[outlook["label"]])
     return (
         '<div class="tms"><div class="tms-row">'
-        + badge(f"Outlook: {outlook['label']}", OUTLOOK_COLOUR[outlook["label"]])
+        + verdict
         + badge(f"{outlook['confidence']} confidence", CONFIDENCE_COLOUR[outlook["confidence"]])
         + f'<span class="tms-muted" style="font-size:13px">{when}</span></div>'
         + f'<p class="tms-summary">{esc(brief["summary"])}</p></div>'

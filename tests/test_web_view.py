@@ -49,6 +49,7 @@ def test_no_postings_says_not_enough_data_and_draws_no_score(monkeypatch):
     html = page(finished(monkeypatch, [], headline_count=None, captured_at=""))
     assert "Not enough data" in html
     assert "/ 5" not in html
+    assert "Outlook: not assessed" in html and "Outlook: Competitive" not in html
 
 
 def test_too_few_salaries_give_no_band(monkeypatch):
