@@ -4,11 +4,13 @@ Deadline: Monday 14 December 2026, 11:30 PM IST.
 
 This spec turns the decisions in [DECISIONS.md](DECISIONS.md) into build instructions. Terms are
 defined in [GLOSSARY.md](../GLOSSARY.md). [CLAUDE.md](../CLAUDE.md) holds the graded requirements.
-Section 13 lists the risks, and section 14 lists what this spec adds beyond the decisions.
+Section 13 lists the risks, section 14 lists what this spec adds beyond the decisions, and section 15
+describes what was built after Phase 4.
 
 ## 1. Starting point
 
-Phase 1 is built: `search_jobs` with record and replay, the clarify interrupt with `MemorySaver`,
+Phase 1 is built: `search_jobs` with record and replay, the clarify interrupt with `MemorySaver`
+(since replaced by SQLite, section 15),
 the fetch agent, a counts-only brief and the CLI.
 
 Phase 2 must change these first:
@@ -32,14 +34,22 @@ START → intake → assess_clarity ──clear───────────
                                                               otherwise: Send per 75 postings
                                                                                     ▼
                                              analyse_batch (parallel) → compute_metrics → write_brief → END
+
+plan_search ─(approve_plan)→ review_plan → apply_plan ─(settled)→ fetch_agent
+                                  ▲              │
+                                  └─(edits invalid)
 ```
+
+The second line is the plan-approval pause (section 15.2), off by default.
 
 | Node | Uses the model | Job |
 |---|---|---|
-| `intake` | no | Start counters and record the run settings |
+| `intake` | no | Start counters, record the run settings, read or save the preferred currency |
 | `assess_clarity` | yes | Parse the request and write up to 2 questions |
 | `ask_user` | no | `interrupt()` and the state update only |
 | `plan_search` | yes | Title variants, place, country |
+| `review_plan` | no | `interrupt()` with the plan, only if approval was asked for |
+| `apply_plan` | no | Check the edited titles and target |
 | `fetch_agent` | yes | Choose the next search |
 | `tools` | no | Run searches one at a time, apply limits, tag and count postings |
 | `dedupe_filter` | no | Deduplicate, then apply the title rule |
@@ -213,7 +223,7 @@ Low, "no postings retrieved; outlook not assessable".
 | `Insight` | `dimension` (demand, pay, skills, employers, recency), `text`, `area`, `confidence`, `n_postings`, `evidence_ids` |
 | `Recommendations` | `job_title`, `salary_band` (area, P25, P75, or the "not enough" note with individual figures), `top_skills` |
 | `HiringOutlook` | `label`, `reason`, `confidence` |
-| `MarketBrief` | `summary`, `insights`, `recommendations`, `hiring_outlook`, `run_notes` |
+| `MarketBrief` | `summary`, `insights`, `recommendations`, `hiring_outlook`, `run_notes`, `pay_conversion` (section 15.3) |
 
 `n_postings` equals the number of `evidence_ids`.
 
@@ -227,10 +237,13 @@ Low, "no postings retrieved; outlook not assessable".
 **Run notes:** questions asked, answers given, assumptions, target, postings analysed, excluded count
 and examples, labelled total counts, rounds and widenings (with date window), searches, replay misses,
 location-unclear count, pay rules and unreadable count, outliers removed, thin-pay note, postings
-naming a skill, rejected skills, `model_used` for every model call (with its node), fallbacks, errors.
+naming a skill, rejected skills, `model_used` for every model call (with its node), fallbacks, errors,
+the plan review (`plan_review`) and the currency with its source (`currency`).
 
 **State added:** run settings, `headline_count`, `total_counts`, `batch_results` (append reducer),
-`metrics`, `models_used` (append reducer, one entry per model call).
+`metrics`, `models_used` (append reducer, one entry per model call), and the section 15 fields:
+`user_id`, `currency`, `currency_source`, `approve_plan`, `pending_plan`, `plan_reply`,
+`plan_rounds`, `plan_review`.
 
 ## 8. Phase 3: robustness
 
@@ -258,7 +271,9 @@ naming a skill, rejected skills, `model_used` for every model call (with its nod
 
 **Streamlit (`app.py`):**
 
-- Graph and `MemorySaver` in `st.cache_resource`; `thread_id` in `st.session_state`, new per request.
+- Graph, with `SqliteSaver` and `SqliteStore`, in `st.cache_resource`; `thread_id` in `st.session_state`,
+  new per request; `user_id` there too, one per browser session.
+- A checkbox to approve the search plan, with a form to edit it at the pause, and a currency select.
 - Questions in an `st.form`, resumed with `Command(resume=...)`; progress from `graph.stream`.
 - Shows the request box, target, progress, brief, run notes, JSON and Markdown downloads and the
   recorded examples.
@@ -281,6 +296,8 @@ one-page WRITEUP.md; deployment on Monday.
 - Graph: enough-or-broaden edge and both retries, Send with more than 200 fake postings, zero
   postings, interrupt and resume, sequential searches and `--max-calls`.
 - Prose number check, Markdown render.
+- Plan approval: edit, reject and resume. Resume from SQLite after the process is gone. A currency set
+  in one run is used by a new graph on the same database.
 
 ## 11. Build order
 
@@ -343,3 +360,30 @@ These fill gaps in the decisions. Approved by the owner on 12 December.
 - GB follows the US salary rule.
 - `--max-searches` and `--max-calls` are new CLI flags.
 - Markdown removes query strings from evidence links.
+
+## 15. Built after Phase 4
+
+### 15.1 Saved runs
+- The CLI and the web app use `SqliteSaver` on the file named by `SCOUT_DB` (default
+  `.scout/checkpoints.db`; a temporary folder if the default cannot be written).
+- `python cli.py --resume <thread_id>` continues a paused or interrupted run. The request and settings
+  come from the saved state.
+- The web app keeps the `thread_id` only in the browser session, so after a restart only the CLI can
+  resume. `build_graph()` with no checkpointer still uses `MemorySaver`, for tests.
+
+### 15.2 Plan approval
+- Off by default: `--approve-plan`, or a checkbox in the web app.
+- `review_plan` pauses with the titles, area, date window and target. Titles and target can be edited.
+- `apply_plan` strips level words and needs at least one title and a target of at least 30. Unusable
+  edits are asked for once more; then the original plan is searched and recorded as an assumption.
+- A removed title is refused if the model searches it and is not added again by broadening. The role
+  asked for always counts.
+
+### 15.3 Preferred currency
+- `--currency` (INR, USD, GBP, EUR) or the web select; `--user` (default `local`) says whose it is.
+- A `SqliteStore` in the same database keeps it under `("preferences", user_id)`. `intake` reads and
+  writes it through `runtime.store`. With none given, the saved one is used.
+- Fixed rates in `scout/currency.py`, dated 11 December 2026; the brief states the date.
+- The summary, `brief.md` and the web cards show converted pay. `brief.json` keeps the advertised
+  figures in insights and recommendations, and the converted ones in `pay_conversion`.
+- Run notes say whether the currency came from the request or from memory.

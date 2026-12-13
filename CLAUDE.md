@@ -13,7 +13,9 @@ clever abstractions. Add short docstrings explaining *why*, not just *what*.
 ## Hard requirements (graded — never drop these)
 - LangGraph `StateGraph` with a typed state schema (every field documented).
 - Clarifying pause via `interrupt()`, resumed with `Command(resume=...)`.
-- Checkpointer (`MemorySaver`) so a paused run resumes on the same `thread_id`.
+- Checkpointer (`SqliteSaver`, file named by `SCOUT_DB`, default `.scout/checkpoints.db`) so a paused run
+  resumes on the same `thread_id`, also after a restart (`--resume <thread_id>`). Tests of the graph use
+  the in-memory default.
 - Conditional edges for: (1) clarify vs skip, (2) enough postings vs broaden-and-refetch (max 2 retries).
 - Jobs API exposed as a LangChain `@tool`, bound to the model with `bind_tools`; the model chooses queries.
 - Brief produced via Pydantic models + `with_structured_output`, never parsed from free text.
@@ -42,7 +44,9 @@ scout/
   relevance.py    # pure functions: dedupe, the title rule, location class
   metrics.py      # pure functions: salary normalisation, skill canonicalisation, stats, confidence, outlook
   skills_aliases.py
-  graph.py        # build_graph(checkpointer) -> compiled graph
+  graph.py        # build_graph(checkpointer, store) -> compiled graph
+  checkpoints.py  # the SQLite checkpointer and Store (SCOUT_DB)
+  currency.py     # fixed, dated exchange rates and money formatting
   insights.py     # pure: insight sentences, recommendations and outlook from the metrics
   render.py       # MarketBrief -> Markdown
 cli.py            # run in terminal, handles interrupts
@@ -63,12 +67,21 @@ START → intake → assess_clarity ─(clear)→ plan_search → fetch_agent �
                                      fan out with Send → analyse_batch (parallel)
                                         ↓
                                      compute_metrics (pure Python) → write_brief → END
+
+plan_search ─(approve_plan)→ review_plan [interrupt] → apply_plan ─(settled)→ fetch_agent
+                                  ↑                          │
+                                  └──────(edits invalid)─────┘
 ```
-There is no plan-approval pause (cut for time).
+The plan-approval pause is off by default; `--approve-plan` or the UI checkbox turns it on.
 
 ### Rules
-- `ask_user` contains ONLY the `interrupt()` call and state update. No LLM calls in it — the node
-  re-runs from the top on resume.
+- `ask_user` and `review_plan` contain ONLY the `interrupt()` call and state update. No LLM calls in
+  them — the node re-runs from the top on resume.
+- Plan approval: the recruiter may edit the job titles and the target. `apply_plan` checks the edits in
+  Python, asks once more if they cannot be used, then searches the original plan and records it.
+- Preferred currency: `--currency` or the UI select is saved in the LangGraph `SqliteStore` under
+  `("preferences", user_id)` (`--user`, default `local`; one id per browser session in the UI). Without
+  it, the saved one is used. `intake` reads and writes it through `runtime.store`.
 - Clarification loop: at most 2 rounds. After that, proceed with explicit assumptions recorded in
   `assumptions` and shown in run notes. Handle vague answers ("anything", "idk") this way.
 - Skip the pause entirely if the request is clear.
@@ -86,7 +99,8 @@ There is no plan-approval pause (cut for time).
 - If zero postings or the API is down: end gracefully with a brief that says no data, not a crash.
 
 ## State (fields to document in README)
-request, clarification_qa (list of {question, answer}), clarify_rounds, assumptions,
+request, user_id, currency, currency_source, approve_plan, pending_plan, plan_reply, plan_rounds,
+plan_review, clarification_qa (list of {question, answer}), clarify_rounds, assumptions,
 search_plan, fetch_attempts, raw_postings (operator.add reducer), postings (deduped),
 headline_count and total_counts (Adzuna `count`), batch_results (operator.add reducer, for Send
 fan-in), metrics, models_used, brief, errors.
@@ -163,22 +177,28 @@ evidence_ids}], recommendations {job_title, salary_band, top_skills}, hiring_out
 Favourable|Competitive|Hard to fill, reason, confidence}, run_notes (full list in `docs/SPEC.md`
 section 7, including `model_used` for every model call). Python writes the insight sentences and recommendations;
 Python also writes the outlook reason; the LLM writes the summary, and Python checks its numbers.
+With a preferred currency, pay is converted at fixed rates with their date shown: the summary uses
+it, `pay_conversion` holds the figures, insights and recommendations in `brief.json` stay as
+advertised, and run notes say whether the currency came from the request or from memory.
 
 ## Phases (work in this order; each ends with a working run)
-1. Skeleton: state, schemas, graph wiring, clarify interrupt + MemorySaver, Adzuna tool with one real
+1. Skeleton: state, schemas, graph wiring, clarify interrupt + MemorySaver (since replaced
+   by SqliteSaver), Adzuna tool with one real
    fetch, CLI that handles the interrupt. Dumb brief is fine.
 2. Analysis: metrics.py + tests, Send batches, structured brief, confidence, broaden/retry loop,
    Markdown render.
 3. Robustness: fallback chain, rate limiter, API-failure path, edge cases
    (200+ postings, niche role like "Rust developer, Kochi", vague request "Manager, India").
 4. Streamlit UI handling the interrupt (thread_id in session_state), samples/, README, WRITEUP.md.
-5. Deploy to Streamlit Cloud on Monday (replay-only, key in Streamlit secrets). Plan-approval interrupt
-   and LangGraph Store are cut.
+5. Deploy to Streamlit Cloud on Monday (replay-only, key in Streamlit secrets).
+
+Built after Phase 4: the plan-approval pause, the SQLite checkpointer and the currency Store
+(`docs/SPEC.md` section 15).
 
 ## Submission form checklist (each item is a checkbox reviewers see)
 Minimum bar (all must be true and demonstrable):
 - [ ] StateGraph with typed state schema
-- [ ] interrupt() + Command(resume=...) with checkpointer
+- [x] interrupt() + Command(resume=...) with checkpointer
 - [ ] Conditional edges: clarify vs skip; enough postings vs retry (max 2)
 - [ ] Jobs API as @tool bound to the model
 - [ ] Pydantic brief, JSON + Markdown
@@ -189,8 +209,8 @@ Good-to-have (aim for the first four):
 - [ ] Parallel batch analysis via Send (must actually trigger on >200 postings — show it in a sample or README)
 - [ ] Retries / fallback model for malformed LLM output
 - [ ] Live deployed app (Streamlit Community Cloud; keys in Streamlit secrets, never in repo)
-- [ ] Plan-approval second pause
-- [ ] LangGraph Store for currency preference across runs
+- [x] Plan-approval second pause
+- [x] LangGraph Store for currency preference across runs
 Other form fields: write-up = WRITEUP.md in repo (one page: Architecture, Human-in-the-loop, Failure modes,
 What's next). README must include Python version, setup, rate-limit notes and trade-offs.
 Before submitting: `git log -p | grep -nE "AIza[0-9A-Za-z_-]{20,}|sk-or-[0-9A-Za-z-]{20,}|_KEY[=][^[:space:]#]+"`
