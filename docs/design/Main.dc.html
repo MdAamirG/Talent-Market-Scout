@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talent market brief</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.card{background:#fff;border:1px solid #E4E7EC;border-radius:14px;padding:24px;box-sizing:border-box}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5B6472;margin:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.bar{height:8px;border-radius:999px;background:#EEF1F5;overflow:hidden}
+.fill{height:100%;border-radius:999px;background:#2E5BFF}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;font:600 15px Inter,sans-serif;cursor:pointer;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #0F172A; min-height: 100%; padding: 0 0 64px">
+<header style="background: #fff; border-bottom: 1px solid #E4E7EC">
+<div style="max-width: 1100px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 12px">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2E5BFF"/><circle cx="14" cy="14" r="6" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M18.5 18.5 24 24" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
+<div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px">Talent Market Scout</div>
+<div style="font-size: 13px; color: #5B6472">Evidence-backed talent market briefs from real job postings</div>
+</div>
+</div>
+<a href="https://github.com/MdAamirG/Talent-Market-Scout" style="font-size: 14px; font-weight: 500; text-decoration: none">View on GitHub</a>
+</div>
+</header>
+<main style="max-width: 1100px; margin: 0 auto; padding: 28px 24px 0; display: flex; flex-direction: column; gap: 20px">
+<div role="note" style="display: flex; gap: 12px; align-items: flex-start; background: #EEF3FF; border: 1px solid #C9D7FF; border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.5; color: #1E2A4A">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E5BFF" stroke-width="2" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5v.5"/></svg>
+<div><strong>Public demo, replay mode.</strong> Job searches use recorded Adzuna responses (the free key allows only 25 calls), so the recorded requests below return full results. The agent, Gemini, the clarifying pause and the analysis all run live. To search any role, run it locally with your own Adzuna key.</div>
+</div>
+<section class="card" style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end">
+<div style="flex: 999 1 360px; display: flex; flex-direction: column; gap: 6px">
+<label for="req" style="font-size: 14px; font-weight: 600">Hiring request</label>
+<input id="req" value="Engineer, Texas" style="height: 44px; border: 1px solid #CBD2DC; border-radius: 10px; padding: 0 14px; font: 15px Inter, sans-serif; color: #0F172A">
+</div>
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 6px">
+<label for="tgt" style="font-size: 14px; font-weight: 600">Postings to aim for</label>
+<input id="tgt" type="number" value="100" style="height: 44px; border: 1px solid #CBD2DC; border-radius: 10px; padding: 0 14px; font: 15px Inter, sans-serif; color: #0F172A">
+</div>
+<button class="btn" style="flex: 1 1 140px; justify-content: center; background: #2E5BFF; color: #fff; border: 0">Run agent</button>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; color: #5B6472">
+<span>Recorded requests:</span>
+<button class="chip" style="border: 1px solid #2E5BFF; background: #EEF3FF; color: #1D3FC4; cursor: pointer">Engineer, Texas · asks a question</button>
+<button class="chip" style="border: 1px solid #E4E7EC; background: #fff; color: #334155; cursor: pointer">Data Analyst, Bangalore · clear</button>
+<button class="chip" style="border: 1px solid #E4E7EC; background: #fff; color: #334155; cursor: pointer">Software Engineer, Austin · 233 postings</button>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 14px; padding-top: 12px">
+<p class="lbl">Talent market brief</p>
+<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 34px; line-height: 1.15; letter-spacing: -0.01em">Software Engineer <span style="color: #5B6472; font-weight: 600">· within 30 km of Austin</span></h1>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button class="btn" style="background: #fff; border: 1px solid #CBD2DC; color: #0F172A">Download JSON</button>
+<button class="btn" style="background: #fff; border: 1px solid #CBD2DC; color: #0F172A">Download Markdown</button>
+</div>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<span class="chip" style="background: #FEF3C7; color: #8A4B00">Outlook: Competitive</span>
+<span class="chip" style="background: #DCFCE7; color: #166534">High confidence</span>
+<span style="font-size: 13px; color: #5B6472">Captured 12 Dec 2026 · Adzuna, last 30 days</span>
+</div>
+<p style="margin: 0; font-size: 17px; line-height: 1.6; color: #273142; max-width: 820px">For Software Engineer roles within 30 km of Austin, this brief analysed 90 relevant postings out of 459 found in the last 30 days. Disclosed median pay is $156,100 a year, and the hiring outlook is Competitive. Top skills named include Linux, C/C++, Java, Python and TypeScript.</p>
+</section>
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+<div class="card" style="padding: 20px"><p class="lbl">Postings analysed</p><div style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; margin-top: 8px">90 <span style="font-size: 18px; color: #5B6472">of 459</span></div><div style="font-size: 13px; color: #5B6472; margin-top: 4px">Relevant after the title filter</div></div>
+<div class="card" style="padding: 20px"><p class="lbl">Median pay</p><div style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; margin-top: 8px">$156,100</div><div style="font-size: 13px; color: #5B6472; margin-top: 4px">a year · 14 disclosed salaries</div></div>
+<div class="card" style="padding: 20px"><p class="lbl">Pay band</p><div style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; margin-top: 8px">$126k–$187k</div><div style="font-size: 13px; color: #5B6472; margin-top: 4px">Middle half of disclosed pay</div></div>
+<div class="card" style="padding: 20px"><p class="lbl">Posted in last 7 days</p><div style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; margin-top: 8px">50%</div><div style="font-size: 13px; color: #5B6472; margin-top: 4px">45 of 90 postings</div></div>
+</section>
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px">
+<div class="card" style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 style="margin: 0; font-size: 18px">Hiring outlook</h2><span class="chip" style="background: #DCFCE7; color: #166534">High</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 40px; font-weight: 700">2<span style="font-size: 20px; color: #5B6472"> / 5</span></span><span style="font-size: 15px; font-weight: 600; color: #8A4B00">Competitive</span></div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px" aria-hidden="true"><div style="height: 8px; border-radius: 4px; background: #F59E0B"></div><div style="height: 8px; border-radius: 4px; background: #F59E0B"></div><div style="height: 8px; border-radius: 4px; background: #EEF1F5"></div><div style="height: 8px; border-radius: 4px; background: #EEF1F5"></div><div style="height: 8px; border-radius: 4px; background: #EEF1F5"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5B6472; margin-top: -8px"><span>Favourable</span><span>Hard to fill</span></div>
+<div style="display: flex; flex-direction: column; font-size: 14px">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #EEF1F5"><span>459 postings in 30 days</span><strong>+1</strong></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #EEF1F5"><span>50% posted in the last 7 days</span><strong>+1</strong></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #EEF1F5"><span>Top 5 employers hold 28%</span><strong style="color: #5B6472">+0</strong></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #EEF1F5"><span>Seniority (too few titles state a level)</span><span style="color: #5B6472">not scored</span></div>
+</div>
+</div>
+<div class="card" style="display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 18px">Recommendations</h2>
+<div><p class="lbl">Job title</p><div style="font-size: 18px; font-weight: 600; margin-top: 6px">Software Engineer</div></div>
+<div><p class="lbl">Salary band</p><div style="font-size: 18px; font-weight: 600; margin-top: 6px">$126,375 to $187,250 a year</div><div style="font-size: 13px; color: #5B6472; margin-top: 2px">Middle half of 14 disclosed salaries, within 30 km of Austin</div></div>
+<div><p class="lbl">Top skills</p><div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px"><span class="chip" style="background: #F1F4F9; color: #1F2A3D">Linux</span><span class="chip" style="background: #F1F4F9; color: #1F2A3D">C/C++</span><span class="chip" style="background: #F1F4F9; color: #1F2A3D">Java</span><span class="chip" style="background: #F1F4F9; color: #1F2A3D">Python</span><span class="chip" style="background: #F1F4F9; color: #1F2A3D">TypeScript</span></div></div>
+</div>
+</section>
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px">
+<div class="card" style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 18px">Pay</h2><span class="chip" style="background: #FEF3C7; color: #8A4B00">Medium · 14</span></div>
+<div style="position: relative; height: 56px" aria-hidden="true"><div style="position: absolute; left: 0; right: 0; top: 22px; height: 6px; border-radius: 3px; background: #EEF1F5"></div><div style="position: absolute; left: 22%; width: 52%; top: 16px; height: 18px; border-radius: 6px; background: #C9D7FF"></div><div style="position: absolute; left: 47%; top: 10px; width: 3px; height: 30px; border-radius: 2px; background: #2E5BFF"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #5B6472; margin-top: -12px"><span>P25 $126,375</span><span style="color: #0F172A; font-weight: 600">Median $156,100</span><span>P75 $187,250</span></div>
+<div style="font-size: 14px; line-height: 1.5; color: #273142">Levels among them: 2 junior, 1 mid, 7 senior, 4 unstated.</div>
+<div style="font-size: 13px; color: #5B6472">Only Adzuna's salary fields count as disclosed pay.</div>
+</div>
+<div class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 18px">Skills named</h2><span class="chip" style="background: #F1F4F9; color: #334155">Low · 26</span></div>
+<sc-for list="{{skills}}" as="s" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{s.name}}</span><span style="color: #5B6472">{{s.n}} of 90</span></div><div class="bar"><div class="fill" style="width: {{s.w}}"></div></div></div>
+</sc-for>
+<div style="font-size: 13px; color: #5B6472; line-height: 1.45">Adzuna cuts descriptions short, so real shares are likely higher.</div>
+</div>
+<div class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 18px">Top employers</h2><span class="chip" style="background: #DCFCE7; color: #166534">High · 90</span></div>
+<sc-for list="{{employers}}" as="e" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{e.name}}</span><span style="color: #5B6472">{{e.n}}</span></div><div class="bar"><div class="fill" style="width: {{e.w}}; background: #0F766E"></div></div></div>
+</sc-for>
+<div style="font-size: 13px; color: #5B6472">Together they hold 28% of 90 postings.</div>
+</div>
+</section>
+<details class="card" style="padding: 0">
+<summary style="padding: 18px 24px; cursor: pointer; font-weight: 600; font-size: 16px">Run notes and evidence</summary>
+<div style="padding: 0 24px 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; font-size: 14px; line-height: 1.55; color: #273142">
+<div><p class="lbl" style="margin-bottom: 8px">Questions asked</p><div><strong>What kind of engineer?</strong> Software engineer</div><div><strong>A specific city in Texas?</strong> Austin</div></div>
+<div><p class="lbl" style="margin-bottom: 8px">Searches</p><div>Software Engineer, 30 km of Austin, pages 1–2</div><div>5 titles excluded, e.g. Software Engineering Manager</div><div>Model: gemini-3.5-flash-lite</div></div>
+</div>
+</details>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1700}}'>
+class Component extends DCLogic {
+renderVals() {
+const pct = (n, max) => Math.round((n / max) * 100) + '%';
+const skills = [['Linux', 6], ['C/C++', 5], ['Java', 5], ['Python', 5], ['TypeScript', 4]];
+const employers = [['Elastic', 12], ['Oracle Corporation', 4], ['Charles Schwab', 3], ['Emerson', 3], ['Lumen', 3]];
+return {
+skills: skills.map(([name, n]) => ({ name, n, w: pct(n, 6) })),
+employers: employers.map(([name, n]) => ({ name, n, w: pct(n, 12) })),
+};
+}
+}
+</script>
+</body>
+</html>
