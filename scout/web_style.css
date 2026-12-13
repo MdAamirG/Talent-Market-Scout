@@ -1,0 +1,162 @@
+/* The look of the mockups in docs/design/. Classes starting with st-key- are Streamlit containers
+   named in app.py; classes starting with tms- are in the HTML built by web_view.py. */
+
+/* Streamlit's own one-class rules load after this file, so a rule on a container repeats its class
+   to win. */
+
+/* page: no Streamlit chrome, 1100px of content inside 24px sides */
+header[data-testid="stHeader"], #MainMenu, footer { display: none; }
+[data-testid="stMain"] { overflow-x: hidden; }
+[data-testid="stMainBlockContainer"] { max-width: 1148px; padding: 0 24px 64px; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { gap: 20px; }
+
+/* static HTML */
+.tms { font-family: Inter, system-ui, sans-serif; color: #0F172A; line-height: normal; }
+.tms p, .tms h1, .tms h2 { margin: 0; padding: 0; letter-spacing: normal; }
+.tms h2 { font: 700 18px/normal Inter, system-ui, sans-serif; }
+.tms strong { font-weight: 700; }
+.tms a { color: #1D4ED8; text-decoration: none; }
+.tms a:hover { color: #1E3A8A; }
+.tms-display { font-family: "Space Grotesk", sans-serif; font-weight: 700; }
+.tms-muted { color: #5B6472; }
+.tms-card { background: #fff; border: 1px solid #E4E7EC; border-radius: 14px; padding: 24px;
+  box-sizing: border-box; }
+.tms .tms-lbl { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: #5B6472; margin: 0; }
+.tms-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; font-size: 13px; font-weight: 600; }
+.tms-col { display: flex; flex-direction: column; }
+.tms-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tms-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+/* header: a white bar across the whole window */
+.tms-header { background: #fff; border-bottom: 1px solid #E4E7EC; width: 100vw;
+  margin-left: calc(50% - 50vw); margin-bottom: 8px; }
+.tms-header-in { box-sizing: content-box; max-width: 1100px; margin: 0 auto; padding: 16px 24px; display: flex;
+  align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+.tms-banner { display: flex; gap: 12px; align-items: flex-start; background: #EEF3FF;
+  border: 1px solid #C9D7FF; border-radius: 12px; padding: 14px 16px; font-size: 14px;
+  line-height: 1.5; color: #1E2A4A; }
+
+/* dashboard */
+.tms-kpis { display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.tms-pair { display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+.tms-trio { display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.tms-figure { font-size: 32px; margin-top: 8px; white-space: nowrap; }
+.tms-meter { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.tms-meter div { height: 8px; border-radius: 4px; background: #EEF1F5; }
+.tms-score { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0;
+  border-top: 1px solid #EEF1F5; }
+.tms-bar { height: 8px; border-radius: 999px; background: #EEF1F5; overflow: hidden; }
+.tms-fill { height: 100%; border-radius: 999px; }
+.tms-band { position: relative; height: 56px; }
+.tms-band div { position: absolute; }
+.tms-notes { display: grid; gap: 20px; font-size: 14px; line-height: 1.55; color: #273142;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+
+/* widgets: inputs and buttons */
+[data-testid="stWidgetLabel"] p { font-size: 14px; font-weight: 600; line-height: normal; }
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] {
+  height: 44px; background: #fff; border: 1px solid #CBD2DC; border-radius: 10px; }
+[data-testid="stTextInputRootElement"] div, [data-testid="stNumberInputContainer"] div {
+  background: #fff; }
+[data-testid="stTextInputRootElement"] input, [data-testid="stNumberInputContainer"] input {
+  padding: 0 14px; font-size: 15px; }
+[data-testid="stTextInputRootElement"]:focus-within,
+[data-testid="stNumberInputContainer"]:focus-within { border-color: #2E5BFF; }
+[data-testid="stTextInputRootElement"] input::placeholder { color: #5B6472; }
+[data-testid="stNumberInputStepDown"], [data-testid="stNumberInputStepUp"],
+[data-testid="InputInstructions"] { display: none; }
+
+[data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-secondary"] {
+  min-height: 44px; padding: 0 18px; border-radius: 10px; }
+[data-testid^="stBaseButton-"] p { font-size: 15px; font-weight: 600; line-height: normal; }
+[data-testid^="stBaseButton-primary"] { background: #2E5BFF; color: #fff; border: 0; }
+[data-testid^="stBaseButton-secondary"] { background: #fff; color: #0F172A;
+  border: 1px solid #CBD2DC; }
+
+/* warnings and errors, shaped like the mockup's banner */
+[data-testid="stAlertContainer"] { border-radius: 12px; border: 1px solid; padding: 14px 16px;
+  font-size: 14px; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) { background: #FEF3C7;
+  border-color: #F6DC8A; }
+[data-testid="stAlertContentWarning"] p { color: #8A4B00; font-size: 14px; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { background: #FEE2E2;
+  border-color: #F5C2C2; }
+[data-testid="stAlertContentError"] p { color: #991B1B; font-size: 14px; }
+
+/* request card */
+.st-key-request-card.st-key-request-card, .st-key-pause-card.st-key-pause-card { background: #fff; border: 1px solid #E4E7EC;
+  border-radius: 14px; padding: 24px; gap: 16px; }
+.st-key-request-card.st-key-request-card [data-testid="stForm"] [data-testid="stHorizontalBlock"] { gap: 12px; align-items: flex-end;
+  flex-wrap: wrap; }
+.st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(1) { flex: 999 1 360px; min-width: 0; }
+.st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(2) { flex: 1 1 200px; min-width: 0; }
+.st-key-request-card.st-key-request-card [data-testid="stColumn"]:nth-child(3) { flex: 1 1 140px; min-width: 0; }
+.st-key-request-card.st-key-request-card [data-testid="stWidgetLabel"] { margin-bottom: 6px; min-height: 0; }
+
+.st-key-chips.st-key-chips { gap: 8px; align-items: center; }
+.st-key-chips.st-key-chips [data-testid^="stBaseButton-"] { min-height: 0; padding: 4px 10px;
+  border-radius: 999px; }
+.st-key-chips.st-key-chips [data-testid^="stBaseButton-"] p { font-size: 13px; }
+.st-key-chips.st-key-chips button, .st-key-chips.st-key-chips button * { font-size: 13px;
+  line-height: normal; }
+.st-key-chips.st-key-chips [data-testid="stBaseButton-primary"] { background: #EEF3FF; color: #1D3FC4;
+  border: 1px solid #2E5BFF; }
+.st-key-chips.st-key-chips [data-testid="stBaseButton-secondary"] { color: #334155; border-color: #E4E7EC; }
+
+/* brief heading */
+.st-key-brief-head.st-key-brief-head { gap: 14px; padding-top: 12px; }
+.st-key-title-row.st-key-title-row { gap: 16px; align-items: flex-start; }
+.st-key-downloads.st-key-downloads { gap: 8px; }
+/* a "content" element keeps its one-line width unless told it may shrink and wrap */
+.st-key-title-row.st-key-title-row > [data-testid="stElementContainer"] { min-width: 0;
+  max-width: 100%; }
+.st-key-title-row.st-key-title-row [data-testid="stHtml"] { max-width: 100%; }
+.tms h1.tms-title { font: 700 34px/1.15 "Space Grotesk", sans-serif; letter-spacing: -0.01em; }
+.tms p.tms-summary { font-size: 17px; line-height: 1.6; color: #273142; max-width: 820px;
+  margin-top: 14px; }
+
+/* clarifying pause */
+.tms-wait-input { height: 44px; border: 1px solid #CBD2DC; border-radius: 10px; padding: 0 14px;
+  background: #F6F7F9; color: #5B6472; font-size: 15px; display: flex; align-items: center; }
+.tms-wait-button { flex: 1 1 140px; min-height: 44px; border-radius: 10px; background: #C9D7FF;
+  color: #1E2A4A; font-weight: 600; font-size: 15px; display: flex; align-items: center;
+  justify-content: center; text-align: center; padding: 0 18px; }
+.st-key-pause-row.st-key-pause-row [data-testid="stHorizontalBlock"] { gap: 20px; flex-wrap: wrap;
+  align-items: flex-start; }
+.st-key-pause-row.st-key-pause-row [data-testid="stColumn"]:nth-child(1) { flex: 999 1 560px; min-width: 0; }
+.st-key-pause-row.st-key-pause-row [data-testid="stColumn"]:nth-child(2) { flex: 1 1 280px; min-width: 0; }
+.st-key-pause-card.st-key-pause-card { border: 1.5px solid #2E5BFF; box-shadow: 0 0 0 4px #EEF3FF; gap: 20px; }
+.st-key-pause-card.st-key-pause-card [data-testid="stForm"] [data-testid="stVerticalBlock"] { gap: 20px; }
+.st-key-pause-card.st-key-pause-card [data-testid="stWidgetLabel"] { margin-bottom: 6px; }
+.st-key-pause-card.st-key-pause-card [data-testid="stWidgetLabel"] p { font-size: 15px; }
+.st-key-pause-card.st-key-pause-card .st-key-pause-actions.st-key-pause-actions { gap: 12px; align-items: center; flex-direction: row; }
+.st-key-pause-actions.st-key-pause-actions [data-testid^="stBaseButton-"] { min-width: 160px; }
+.tms h1.tms-pause-title { font: 700 24px/1.2 "Space Grotesk", sans-serif; }
+.tms-step { display: flex; gap: 10px; align-items: center; }
+.tms-step svg { flex: none; }
+
+/* expanders and the progress box look like cards */
+[data-testid="stExpander"] details { background: #fff; border: 1px solid #E4E7EC;
+  border-radius: 14px; }
+[data-testid="stExpander"] summary { padding: 18px 24px; }
+[data-testid="stExpander"] summary p { font-size: 16px; font-weight: 600; line-height: normal; }
+[data-testid="stExpander"] summary { line-height: normal; }
+/* the mockup's triangle in place of Streamlit's chevron */
+[data-testid="stExpander"] summary span:has(> [data-testid="stIconMaterial"]) { display: none; }
+[data-testid="stExpander"] summary::before { content: "\25B6"; font-size: 11px; margin-right: 6px; }
+[data-testid="stExpander"] details[open] > summary::before { content: "\25BC"; }
+[data-testid="stExpander"] details > summary { background: transparent; border: 0; }
+[data-testid="stExpanderDetails"] { padding: 0 24px 22px; border: 0; }
+/* the evidence under the run notes reads as notes, not as a second page */
+[data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] h2 { font-size: 16px;
+  padding: 8px 0 0; }
+[data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] h3 { font-size: 14px;
+  padding: 8px 0 0; }
+[data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] :is(p, li) {
+  font-size: 14px; line-height: 1.55; color: #273142; }

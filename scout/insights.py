@@ -237,24 +237,70 @@ def _outlook(
     # Confidence comes from the postings the signals were computed from, as for every insight.
     outlook = metrics.hiring_outlook(headline, len(base), recent, top5, senior, drops=drops + wider)
     if not areas.everyone:
-        return outlook | {"reason": outlook["note"]}
+        return outlook | {"reason": outlook["note"], "rows": []}
     points = outlook["breakdown"]
-    signals = [
-        f"{headline:,} posting{'' if headline == 1 else 's'} in 30 days (+{points['headline']})"
+    # (signal, points), or ("signal (why)", None) for one that could not be scored.
+    rows = [
+        (f"{headline:,} posting{'' if headline == 1 else 's'} in 30 days", points["headline"])
         if headline is not None
-        else "posting count not scored (the total is unavailable)",
-        f"{_share(recent)} posted in the last 7 days (+{points['recent']})",
-        f"top 5 employers hold {_share(top5)} (+{points['top5']})"
+        else ("posting count (the total is unavailable)", None),
+        (f"{_share(recent)} posted in the last 7 days", points["recent"]),
+        (f"top 5 employers hold {_share(top5)}", points["top5"])
         if top5 is not None
-        else "employer spread not scored (no employer is named)",
-        f"{_share(senior)} of titles stating a level are senior (+{points['senior']})"
+        else ("employer spread (no employer is named)", None),
+        (f"{_share(senior)} of titles stating a level are senior", points["senior"])
         if senior is not None
-        else "seniority not scored (too few titles state a level)",
+        else ("seniority (too few titles state a level)", None),
+    ]
+    signals = [
+        f"{text} (+{n})" if n is not None else text.replace(" (", " not scored (", 1)
+        for text, n in rows
     ]
     reason = f"Score {outlook['points']} of 5 (higher = harder to hire): {', '.join(signals)}."
     if outlook["note"]:
         reason += f" Note: {outlook['note']}."
-    return outlook | {"reason": reason}
+    return outlook | {"reason": reason, "rows": rows}
+
+
+def display_figures(
+    areas: Areas,
+    figures: dict[str, float],
+    levels: dict[str, str],
+    named: dict[str, list[str]],
+    captured_at: str,
+) -> dict:
+    """The counts behind the sentences, for the web page's cards and bars.
+
+    The brief states these only in prose. Each uses the same area choice and functions as its
+    insight, so a card can never disagree with its sentence. They stay out of the brief.
+    """
+    _, pay_base, _ = areas.pick(lambda ps: sum(p["id"] in figures for p in ps))
+    pay_figures = [(p["id"], figures[p["id"]]) for p in pay_base if p["id"] in figures]
+    summary = metrics.pay_summary(pay_figures)
+    values = [value for _, value in summary["figures"]]
+    mix = Counter(levels.get(posting_id, "unstated") for posting_id, _ in summary["figures"])
+    _, skill_base, _ = areas.pick(lambda ps: sum(bool(named.get(p["id"])) for p in ps))
+    top = metrics.top_skills({p["id"]: named.get(p["id"], []) for p in skill_base})
+    _, base, _ = areas.pick(len)
+    advertisers = metrics.top_employers(base)
+    return {
+        "pay": {
+            "n": summary["n"],
+            "p25": summary["p25"],
+            "median": summary["median"],
+            "p75": summary["p75"],
+            "low": min(values, default=None),
+            "high": max(values, default=None),
+            "levels": dict(sorted(mix.items())),
+        },
+        "skills": [(name, len(ids)) for name, ids in top],
+        "skills_of": len(skill_base),
+        "employers": [(name, len(ids)) for name, ids in advertisers],
+        "employers_held": sum(len(ids) for _, ids in advertisers),
+        "employers_of": len(base),
+        "recent": len(metrics.recent_ids(base, captured_at, 7)),
+        "recent_of": len(base),
+    }
 
 
 def build(state: dict) -> dict:
@@ -295,6 +341,10 @@ def build(state: dict) -> dict:
         recency_insight, recent = recency(areas, state["captured_at"], long_window, drops)
         insights = [demand_insight, pay_insight, skill_insight, employer_insight, recency_insight]
 
+    shown = (
+        display_figures(areas, figures, levels, named, state["captured_at"]) if postings else None
+    )
+
     recommendations = Recommendations(
         job_title=common_title(postings, request["role"]),
         salary_band=band,
@@ -306,6 +356,7 @@ def build(state: dict) -> dict:
         "insights": insights,
         "recommendations": recommendations.model_dump(),
         "outlook": _outlook(areas, headline, recent, top5, drops),
+        "display": shown,
         "notes": {
             "search_area": areas.searched,
             "postings_in_place": len(areas.inside),

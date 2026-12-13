@@ -1,0 +1,15 @@
+# Colours and fonts from docs/design/. The rest of the look is in scout/web_style.css.
+[theme]
+base = "light"
+primaryColor = "#2E5BFF"
+backgroundColor = "#F6F7F9"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+linkColor = "#1D4ED8"
+borderColor = "#CBD2DC"
+baseRadius = "10px"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Space Grotesk:https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap"
+
+[client]
+toolbarMode = "minimal"

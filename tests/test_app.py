@@ -31,7 +31,7 @@ def submit(app: AppTest, label: str) -> AppTest:
 def ask(request: str) -> AppTest:
     app = AppTest.from_file(APP, default_timeout=60).run()
     app.text_input(key="request").input(request)
-    return submit(app, "Run")
+    return submit(app, "Run agent")
 
 
 def test_an_unclear_request_pauses_and_the_answer_resumes_the_same_run(monkeypatch):
@@ -42,7 +42,7 @@ def test_an_unclear_request_pauses_and_the_answer_resumes_the_same_run(monkeypat
     question = next(box for box in app.text_input if box.label == "What kind of manager?")
     assert not app.get("download_button")  # nothing is searched or shown while it waits
     question.input("Data Analyst")
-    submit(app, "Answer and continue")
+    submit(app, "Continue")
 
     assert [b.label for b in app.get("download_button")] == ["Download JSON", "Download Markdown"]
     text = "\n".join(block.value for block in app.markdown)
@@ -66,7 +66,7 @@ def test_a_second_question_starts_with_an_empty_box(monkeypatch):
         question = next(box for box in app.text_input if box.label == "What kind of manager?")
         assert question.value == ""
         question.input(answer)
-        submit(app, "Answer and continue")
+        submit(app, "Continue")
 
     text = "\n".join(block.value for block in app.markdown)
     assert "Answered: Not sure" in text and "Answered: Data Analyst" in text

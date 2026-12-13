@@ -466,3 +466,9 @@
 - **Options:** run the graph on each rerun; keep the graph's state in the session; keep the graph and `MemorySaver` cached and only the `thread_id` in the session.
 - **Chosen:** the last. The graph runs only when a form is submitted, and a pause is read from the checkpointer. Recorded requests carry the settings they were recorded with, or replay would miss. A live run from the page may send at most 4 requests.
 - **Trade-off:** restarting the server forgets paused runs, and the live cap is shared by everyone using one server.
+
+## The web page is built from HTML cards around ordinary Streamlit widgets
+- **Context:** the page should look like the mockups in `docs/design/`, which Streamlit's own components cannot reproduce, and several figures on it (median, per-skill and per-employer counts, adverts in the last week) exist only inside sentences in the brief.
+- **Options considered:** restyle `st.markdown` of `brief.md`; a custom front end; static parts as escaped HTML with `st.html`, widgets kept for anything a user clicks. For the figures: add them to `MarketBrief`; recompute them in the page; keep them beside the other metrics in the graph's state.
+- **Chosen:** HTML cards (`scout/web_view.py`) and one stylesheet (`scout/web_style.css`). `insights.display_figures` computes the card figures with the same functions and area choice as the insights, into `metrics` only, so `brief.json` and `brief.md` are unchanged.
+- **Trade-off:** the stylesheet leans on Streamlit's internal `data-testid` names, so a Streamlit upgrade can shift the layout; the version is pinned.

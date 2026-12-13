@@ -5,6 +5,7 @@ variable. The graph waits in its checkpointer, and the session remembers only wh
 (`thread_id`) and what it is waiting for.
 """
 
+import json
 import os
 import uuid
 from pathlib import Path
@@ -14,27 +15,23 @@ from dotenv import load_dotenv
 from langgraph.types import Command
 
 from cli import setup_logging
-from scout import llm, recorder, render
+from scout import llm, recorder, render, web_view
 from scout.graph import build_graph, recursion_limit
 
 ROOT = Path(__file__).parent
 # With SCOUT_LIVE=1 one run may send this many requests, so a click cannot use up the budget.
 LIVE_CALLS_PER_RUN = 4
+# The sample run behind the Austin chip, so the count on the chip is read, not typed.
+AUSTIN_SAMPLE = ROOT / "samples" / "send_demo_software-engineer_austin" / "brief.json"
 # Requests whose searches are saved, with the settings they were recorded with. A replay only
 # answers exactly the searches that were saved.
 EXAMPLES = {
-    "Data Analyst, Bangalore": {"target": 100, "max_searches": 2, "hint": "No questions expected."},
-    "Engineer, Texas": {
-        "target": 100,
-        "max_searches": 2,
-        "hint": "It asks what you mean. Answer 'Software engineer in Austin' to use saved results.",
-    },
-    "Software Engineer, Austin": {
-        "target": 250,
-        "max_searches": 6,
-        "hint": "Over 200 postings, so they are analysed in parallel batches.",
-    },
+    "Engineer, Texas": {"target": 100, "max_searches": 2, "note": "asks a question"},
+    "Data Analyst, Bangalore": {"target": 100, "max_searches": 2, "note": "clear"},
+    "Software Engineer, Austin": {"target": 250, "max_searches": 6, "note": ""},
 }
+# The saved searches only match these answers, and the questions do not say so.
+TEXAS_HINT = "For the recorded results, answer 'Software engineer' and 'Austin'."
 STEPS = {
     "intake": "Read the request",
     "assess_clarity": "Checked whether the request is clear",
@@ -70,7 +67,7 @@ def advance(step: dict | Command) -> None:
             for update in graph().stream(step, config, stream_mode="updates"):
                 for node in update:
                     if node in STEPS:
-                        st.session_state.steps.append(STEPS[node])
+                        st.session_state.steps.append(node)
                         st.write(STEPS[node])
             status.update(label="Done", state="complete")
         snapshot = graph().get_state(config)
@@ -97,30 +94,108 @@ def start(request: str, target: int) -> None:
     }
     st.session_state.pause = 0
     st.session_state.steps = []
+    # The form is not drawn during a pause, so Streamlit forgets its values: keep them here.
+    st.session_state.asked, st.session_state.asked_target = request, target
     advance({"request": request, "target_n": target, "max_searches": max_searches})
 
 
-def use_example() -> None:
+def use_example(name: str) -> None:
     """Fill the form with a recorded request and its settings."""
-    if name := st.session_state.example:
-        st.session_state.request = name
-        st.session_state.target = EXAMPLES[name]["target"]
+    st.session_state.request = name
+    st.session_state.target = EXAMPLES[name]["target"]
+
+
+@st.cache_data
+def chip_note(name: str) -> str:
+    if note := EXAMPLES[name]["note"]:
+        return note
+    notes = json.loads(AUSTIN_SAMPLE.read_text())["run_notes"]
+    return f"{notes['postings_analysed']} postings"
+
+
+def request_card() -> None:
+    """The request form and the recorded requests. The run starts below the card."""
+    with st.container(key="request-card"):
+        with st.form("request_form", border=False):
+            wide, narrow, button = st.columns(3)  # the stylesheet sets their widths
+            request = wide.text_input(
+                "Hiring request", key="request", placeholder="e.g. Data Analyst, Bangalore"
+            )
+            target = narrow.number_input("Postings to aim for", min_value=30, key="target")
+            submitted = button.form_submit_button("Run agent", type="primary", width="stretch")
+        with st.container(key="chips", horizontal=True, vertical_alignment="center"):
+            st.html(
+                '<span class="tms tms-muted" style="font-size:13px">Recorded requests:</span>',
+                width="content",
+            )
+            for number, name in enumerate(EXAMPLES):
+                st.button(
+                    f"{name} · {chip_note(name)}",
+                    key=f"chip-{number}",
+                    type="primary" if st.session_state.request == name else "secondary",
+                    on_click=use_example,
+                    args=(name,),
+                )
+    if submitted:
+        if request.strip():
+            start(request.strip(), int(target))
+        else:
+            st.error("Type a job role and a place first.")
+
+
+def show_pause() -> None:
+    """The questions that ask_user paused on, one box each, and the nodes run so far."""
+    state = st.session_state
+    st.html(web_view.waiting_request(state.asked))
+    run = state.config["configurable"]["thread_id"]
+    with st.container(key="pause-row"):
+        main_column, side_column = st.columns(2)  # the stylesheet sets their widths
+    with main_column, st.container(key="pause-card"):
+        st.html(web_view.pause_heading(state.asked))
+        # Keys name the run and the pause, so a later question never shows an earlier answer.
+        with st.form(f"answers-{run}-{state.pause}", border=False):
+            answers = [
+                st.text_input(
+                    shown(question),
+                    key=f"answer-{run}-{state.pause}-{number}",
+                    placeholder="Type your answer",
+                )
+                for number, question in enumerate(state.questions)
+            ]
+            with st.container(key="pause-actions", horizontal=True, vertical_alignment="center"):
+                submitted = st.form_submit_button("Continue", type="primary")
+                st.html(web_view.pause_note(), width="content")
+            if state.asked == "Engineer, Texas":
+                st.html(web_view.small_print(TEXAS_HINT))
+    side_column.html(web_view.steps_so_far(state.steps, len(state.questions)))
+    if submitted:
+        advance(Command(resume=answers))
 
 
 def show_brief(result: dict) -> None:
     if result.get("stop_reason"):
         st.error(result["stop_reason"])
         return
-    if result["brief"]["run_notes"]["replay_misses"]:
+    brief = result["brief"]
+    if brief["run_notes"]["replay_misses"]:
         st.warning(
             "Some searches have no saved response, so this brief is incomplete. "
             "Try a recorded request."
         )
     brief_json, brief_md = render.files(result)
-    left, right = st.columns(2)
-    left.download_button("Download JSON", brief_json, "brief.json", "application/json")
-    right.download_button("Download Markdown", brief_md, "brief.md", "text/markdown")
-    st.markdown(shown(brief_md))
+    with st.container(key="brief-head"):
+        st.html('<div class="tms"><p class="tms-lbl">Talent market brief</p></div>')
+        with st.container(key="title-row", horizontal=True, horizontal_alignment="distribute"):
+            st.html(web_view.title(brief), width="content")
+            with st.container(key="downloads", horizontal=True, width="content"):
+                st.download_button("Download JSON", brief_json, "brief.json", "application/json")
+                st.download_button("Download Markdown", brief_md, "brief.md", "text/markdown")
+        st.html(web_view.summary(result))
+    st.html(web_view.dashboard(result))
+    with st.expander("Run notes and evidence"):
+        st.html(web_view.run_notes(brief["run_notes"]))
+        # The cards shorten the findings; their sentences, evidence links and full notes are here.
+        st.markdown(shown(brief_md[brief_md.index("## Insights") :]))
 
 
 def show_samples() -> None:
@@ -137,55 +212,23 @@ def main() -> None:
     load_dotenv(ROOT / ".env")
     setup_logging()  # also stops httpx logging Adzuna URLs, which contain the keys
     llm.enable_dev_cache()
-    st.set_page_config(page_title="Talent Market Scout")
-    st.title("Talent Market Scout")
-    st.markdown("Turn a hiring request into a talent market brief built from real job postings.")
+    st.set_page_config(page_title="Talent Market Scout", layout="wide")
+    st.html(ROOT / "scout" / "web_style.css")
+    state = st.session_state
+    state.setdefault("phase", "idle")
+    state.setdefault("request", state.get("asked", next(iter(EXAMPLES))))
+    state.setdefault("target", state.get("asked_target", 100))
+    paused = state.phase == "paused"
+    st.html(web_view.header(compact=paused))
     if not os.getenv("GOOGLE_API_KEY"):
         st.error("Gemini key required: set GOOGLE_API_KEY in .env or in the app's secrets.")
         st.stop()
-    if recorder.live_mode():
-        st.warning(
-            f"Live mode: searches with no saved response call Adzuna. "
-            f"{recorder.calls_used()} of {recorder.CALL_BUDGET} calls used."
-        )
-    else:
-        st.caption("Replay mode: job searches are answered from saved responses, with no calls.")
-
-    state = st.session_state
-    state.setdefault("phase", "idle")
-    state.setdefault("target", 100)
-    st.selectbox(
-        "Try a recorded request", list(EXAMPLES), index=None, key="example", on_change=use_example
-    )
-    if state.example:
-        st.caption(EXAMPLES[state.example]["hint"])
-    with st.form("request_form"):
-        request = st.text_input(
-            "Hiring request", key="request", placeholder="e.g. Data Analyst, Bangalore"
-        )
-        target = st.number_input("Relevant postings to aim for", min_value=30, key="target")
-        submitted = st.form_submit_button("Run", type="primary")
-    if submitted:
-        if request.strip():
-            start(request.strip(), int(target))
-        else:
-            st.error("Type a job role and a place first.")
-
-    if state.phase != "idle":
-        with st.expander("Steps so far"):
-            st.markdown("\n".join(f"{n}. {step}" for n, step in enumerate(state.steps, 1)))
-    if state.phase == "paused":
-        st.subheader("A question before searching")
-        run = state.config["configurable"]["thread_id"]
-        # Keys name the run and the pause, so a later question never shows an earlier answer.
-        with st.form(f"answers-{run}-{state.pause}"):
-            answers = [
-                st.text_input(question, key=f"answer-{run}-{state.pause}-{number}")
-                for number, question in enumerate(state.questions)
-            ]
-            if st.form_submit_button("Answer and continue"):
-                advance(Command(resume=answers))
-    elif state.phase == "done":
+    if paused:
+        show_pause()
+        return
+    st.html(web_view.banner(recorder.live_mode(), recorder.calls_used(), recorder.CALL_BUDGET))
+    request_card()
+    if state.phase == "done":
         show_brief(state.result)
     show_samples()
 
