@@ -22,6 +22,7 @@ from scout.schemas import Posting
 logger = logging.getLogger(__name__)
 
 SOURCE = "adzuna"
+SITE_DOMAINS = {"in": "in", "us": "com", "gb": "co.uk"}  # www.adzuna.<domain>
 RESULTS_PER_PAGE = 50  # the maximum, so each of our few live calls returns as much as possible
 BASE_URL = "https://api.adzuna.com/v1/api/jobs"
 # From Adzuna's docs page and from recorded responses, so no live call is spent listing them.
@@ -65,7 +66,17 @@ class _Retryable(SearchFailed):
     """Rate limits, server errors and timeouts are worth another try."""
 
 
-def to_posting(item: dict) -> Posting:
+def job_page(posting_id: str, country: str) -> str | None:
+    """The advert's page on Adzuna, built from its ID.
+
+    redirect_url is not used: sponsored adverts come as /land/ad/ redirects, which return 404
+    once their tracking query string is removed. A country with no known site gets no link.
+    """
+    domain = SITE_DOMAINS.get(country.lower())
+    return f"https://www.adzuna.{domain}/details/{posting_id}" if domain else None
+
+
+def to_posting(item: dict, country: str) -> Posting:
     """Normalise one raw Adzuna result (field names checked against a real response)."""
     location = item.get("location") or {}
     return Posting(
@@ -81,7 +92,7 @@ def to_posting(item: dict) -> Posting:
         salary_max=item.get("salary_max"),
         salary_is_predicted=str(item.get("salary_is_predicted")) == "1",
         contract_time=item.get("contract_time"),
-        url=item.get("redirect_url"),
+        url=job_page(str(item["id"]), country),
         category=(item.get("category") or {}).get("label"),
     )
 
@@ -250,7 +261,7 @@ def search_jobs(
         return f"Search failed: {error}.", artifact | {"error": str(error)}
 
     body = record["response"]
-    postings = [to_posting(item) for item in body.get("results", []) if item.get("id")]
+    postings = [to_posting(item, country) for item in body.get("results", []) if item.get("id")]
     logger.info("search_jobs %s: %s -> %d postings", status, describe(params), len(postings))
     titles = "; ".join(sorted({p.title for p in postings})[:10])
     text = (

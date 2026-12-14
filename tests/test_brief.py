@@ -311,7 +311,9 @@ def recorded_bangalore() -> tuple[list[dict], int, str]:
         "results_per_page": 50,
     }
     records = [recorder.load("adzuna", search | {"page": page}) for page in (1, 2)]
-    found = [to_posting(item).model_dump() for r in records for item in r["response"]["results"]]
+    found = [
+        to_posting(item, "in").model_dump() for r in records for item in r["response"]["results"]
+    ]
     postings, _ = relevance.split_relevant(relevance.dedupe(found), ["Data Analyst"])
     postings = [p | {"original_area": True} for p in postings]
     return postings, records[0]["response"]["count"], max(r["captured_at"] for r in records)

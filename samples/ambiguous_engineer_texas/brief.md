@@ -20,7 +20,7 @@ Adzuna counts 459 postings for the title 'Software Engineer' within 30 km of Aus
 
 *High confidence · 90 postings · within 30 km of Austin*
 
-Evidence: [5996272974](https://www.adzuna.com/land/ad/5996272974), [5996272946](https://www.adzuna.com/land/ad/5996272946), [5975947797](https://www.adzuna.com/land/ad/5975947797), [5994772344](https://www.adzuna.com/land/ad/5994772344), [5996233668](https://www.adzuna.com/land/ad/5996233668), and 85 more in brief.json
+Evidence: [5996272974](https://www.adzuna.com/details/5996272974), [5996272946](https://www.adzuna.com/details/5996272946), [5975947797](https://www.adzuna.com/details/5975947797), [5994772344](https://www.adzuna.com/details/5994772344), [5996233668](https://www.adzuna.com/details/5996233668), and 85 more in brief.json
 
 ### Pay
 
@@ -28,7 +28,7 @@ Disclosed pay within 30 km of Austin: median $156,100 a year, middle half $126,3
 
 *Medium confidence · 14 postings · within 30 km of Austin*
 
-Evidence: [5996272974](https://www.adzuna.com/land/ad/5996272974), [5996272946](https://www.adzuna.com/land/ad/5996272946), [5975947797](https://www.adzuna.com/land/ad/5975947797), [5994422570](https://www.adzuna.com/land/ad/5994422570), [5989004465](https://www.adzuna.com/details/5989004465), and 9 more in brief.json
+Evidence: [5996272974](https://www.adzuna.com/details/5996272974), [5996272946](https://www.adzuna.com/details/5996272946), [5975947797](https://www.adzuna.com/details/5975947797), [5994422570](https://www.adzuna.com/details/5994422570), [5989004465](https://www.adzuna.com/details/5989004465), and 9 more in brief.json
 
 ### Skills
 
@@ -36,7 +36,7 @@ Skills named most within 30 km of Austin: Linux (named in at least 6 of 90), C/C
 
 *Low confidence · 26 postings · within 30 km of Austin*
 
-Evidence: [5975947797](https://www.adzuna.com/land/ad/5975947797), [5996233668](https://www.adzuna.com/land/ad/5996233668), [5994422570](https://www.adzuna.com/land/ad/5994422570), [5996234281](https://www.adzuna.com/land/ad/5996234281), [5988225894](https://www.adzuna.com/land/ad/5988225894), and 21 more in brief.json
+Evidence: [5975947797](https://www.adzuna.com/details/5975947797), [5996233668](https://www.adzuna.com/details/5996233668), [5994422570](https://www.adzuna.com/details/5994422570), [5996234281](https://www.adzuna.com/details/5996234281), [5988225894](https://www.adzuna.com/details/5988225894), and 21 more in brief.json
 
 ### Employers
 
@@ -44,7 +44,7 @@ Largest advertisers within 30 km of Austin: Elastic (12), Oracle Corporation (4)
 
 *High confidence · 90 postings · within 30 km of Austin*
 
-Evidence: [5996272974](https://www.adzuna.com/land/ad/5996272974), [5996272946](https://www.adzuna.com/land/ad/5996272946), [5975947797](https://www.adzuna.com/land/ad/5975947797), [5994772344](https://www.adzuna.com/land/ad/5994772344), [5996233668](https://www.adzuna.com/land/ad/5996233668), and 85 more in brief.json
+Evidence: [5996272974](https://www.adzuna.com/details/5996272974), [5996272946](https://www.adzuna.com/details/5996272946), [5975947797](https://www.adzuna.com/details/5975947797), [5994772344](https://www.adzuna.com/details/5994772344), [5996233668](https://www.adzuna.com/details/5996233668), and 85 more in brief.json
 
 ### Recency
 
@@ -52,7 +52,7 @@ Evidence: [5996272974](https://www.adzuna.com/land/ad/5996272974), [5996272946](
 
 *High confidence · 90 postings · within 30 km of Austin*
 
-Evidence: [5996272974](https://www.adzuna.com/land/ad/5996272974), [5996272946](https://www.adzuna.com/land/ad/5996272946), [5975947797](https://www.adzuna.com/land/ad/5975947797), [5994772344](https://www.adzuna.com/land/ad/5994772344), [5996233668](https://www.adzuna.com/land/ad/5996233668), and 85 more in brief.json
+Evidence: [5996272974](https://www.adzuna.com/details/5996272974), [5996272946](https://www.adzuna.com/details/5996272946), [5975947797](https://www.adzuna.com/details/5975947797), [5994772344](https://www.adzuna.com/details/5994772344), [5996233668](https://www.adzuna.com/details/5996233668), and 85 more in brief.json
 
 ## Run notes
 

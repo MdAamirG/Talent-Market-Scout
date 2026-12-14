@@ -498,3 +498,9 @@
 - **Chosen:** `SqliteStore` in the same database, on its own connection, under `("preferences", user_id)`, read and written by `intake` through `runtime.store`. Rates are a fixed, dated table (ECB, 11 December 2026), so a replayed run gives the same figures and needs no network. Conversion happens after the figures are read, so the salary rules still see the advertised amounts. The converted pay sentence is what the summary writer is given; insights, recommendations and `salary_band` in `brief.json` stay as advertised.
 - **Trade-off:** the rates go stale. `brief.json` then mixes a summary in the reader's currency with advertised figures elsewhere. The web app's id lasts one browser session, so its memory does too.
 
+
+## Evidence links are built from the posting ID
+- **Context:** sponsored adverts come from Adzuna as `/land/ad/<id>?se=...` redirects. Evidence links dropped the query string, so those links returned 404 (43 of the first 50 Austin postings).
+- **Options:** keep the query string; build the job page from the ID.
+- **Chosen:** `https://www.adzuna.<domain>/details/<id>`, built in the Adzuna normaliser for `in`, `us` and `gb`, checked by the owner for `us`. The query string is tracking data and can carry the app id, so it stays out. The two samples with redirect links had only their URLs rewritten by a script, with no model calls.
+- **Trade-off:** it relies on Adzuna's address pattern. Other countries get the posting ID with no link rather than a guessed address.
